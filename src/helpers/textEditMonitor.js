@@ -89,6 +89,7 @@ class TextEditMonitor extends EventEmitter {
     this._pollInterval = null;
     this._lastValue = null;
     this._stdoutBuffer = "";
+    this._initialFieldValue = null;
     this.lastTargetPid = null;
     this._captureTargetPromise = null;
     this._lastCaptureAt = 0;
@@ -481,6 +482,7 @@ class TextEditMonitor extends EventEmitter {
   }
 
   stopMonitoring() {
+    this._initialFieldValue = null;
     if (this.timeout) {
       clearTimeout(this.timeout);
       this.timeout = null;
@@ -529,6 +531,24 @@ class TextEditMonitor extends EventEmitter {
       return;
     }
 
+    // UIA reports the whole control. Fence corrections to the span actually
+    // pasted, using unchanged surrounding text from the initial snapshot.
+    if (this._initialFieldValue !== null) {
+      const start = this._initialFieldValue.indexOf(this.currentOriginalText);
+      if (start !== -1) {
+        const prefix = this._initialFieldValue.slice(0, start);
+        const suffix = this._initialFieldValue.slice(start + this.currentOriginalText.length);
+        if (
+          !newFieldValue.startsWith(prefix) ||
+          !newFieldValue.endsWith(suffix) ||
+          newFieldValue.length < prefix.length + suffix.length
+        ) {
+          debugLogger.debug("[TextEditMonitor] Edit outside the pasted span, skipping");
+          return;
+        }
+        newFieldValue = newFieldValue.slice(prefix.length, suffix ? -suffix.length : undefined);
+      }
+    }
     debugLogger.debug("[TextEditMonitor] Text changed", {
       newFieldValue: newFieldValue.substring(0, 80),
     });
@@ -539,6 +559,14 @@ class TextEditMonitor extends EventEmitter {
   }
 
   _handleProcessLine(line) {
+    if (line.startsWith("INITIAL_VALUE_B64:")) {
+      this._initialFieldValue = this._decodeBase64Payload(line.slice("INITIAL_VALUE_B64:".length));
+      return;
+    }
+    if (line.startsWith("INITIAL_VALUE:")) {
+      this._initialFieldValue = line.slice("INITIAL_VALUE:".length);
+      return;
+    }
     if (line.startsWith("CHANGED_B64:")) {
       const decoded = this._decodeBase64Payload(line.slice("CHANGED_B64:".length));
       if (decoded !== null) {

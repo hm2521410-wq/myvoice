@@ -3,6 +3,64 @@ const assert = require("node:assert/strict");
 
 const { extractCorrections } = require("../../src/utils/correctionLearner.js");
 
+for (const [name, original, edited, expected, dictionary = []] of [
+  ["kanji homophone", "この性的な情報を確認します。", "この静的な情報を確認します。", ["静的"]],
+  [
+    "katakana brand",
+    "クーキデザイソで資料を作ります。",
+    "クウキデザインで資料を作ります。",
+    ["クウキデザイン"],
+  ],
+  [
+    "adjacent replaced segments",
+    "クーキ デザイソで資料を作ります。",
+    "クウキ デザインで資料を作ります。",
+    ["クウキデザイン"],
+  ],
+  [
+    "English inside Japanese",
+    "今日はReacttの設定を確認します。",
+    "今日はReactの設定を確認します。",
+    ["React"],
+  ],
+  [
+    "unchanged grammar separates replacements",
+    "この性的な情報をスラッククで確認します。",
+    "この静的な情報をSlackで確認します。",
+    ["静的", "Slack"],
+  ],
+  ["okurigana", "取り扱いを確認します。", "取扱いを確認します。", []],
+  ["grammar", "この静的な情報を確認します。", "この静的の情報を確認します。", []],
+  [
+    "whole hiragana word",
+    "庭にさくらの花が咲いています。",
+    "庭にすみれの花が咲いています。",
+    ["すみれ"],
+  ],
+  ["punctuation", "今日は会議です。", "今日は会議です！", []],
+  ["deletion only", "今日は東京の会議です。", "今日は会議です。", []],
+  ["insertion only", "今日は会議です。", "今日は東京の会議です。", []],
+  ["rewrite", "この本を毎日読みます。", "明日の会議は中止になりました。", []],
+  ["already known", "この性的な情報を確認します。", "この静的な情報を確認します。", [], ["静的"]],
+  [
+    "case-insensitive known term",
+    "今日はReacttを使います。",
+    "今日はReactを使います。",
+    [],
+    ["react"],
+  ],
+  [
+    "no prose from an unrelated long field",
+    "性的な情報",
+    "以前からある長い文章です。静的な情報を追記しました。",
+    [],
+  ],
+]) {
+  test(`Japanese correction: ${name}`, () => {
+    assert.deepEqual(extractCorrections(original, edited, dictionary), expected);
+  });
+}
+
 test("null or empty inputs yield no corrections", () => {
   assert.deepEqual(extractCorrections(null, "hello", []), []);
   assert.deepEqual(extractCorrections("hello", null, []), []);

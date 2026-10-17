@@ -17,6 +17,117 @@ const COMMON_WORDS = new Set(
   before through under between should might must being have that its yes okay`.split(/\s+/)
 );
 
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const VOCABULARY = /[\p{Script=Han}\p{Script=Katakana}\p{Script=Latin}\p{N}]/u;
+const HIRAGANA_WORD = /^\p{Script=Hiragana}+$/u;
+const stripEdges = (text) => text.replace(/^[\p{P}\s]+|[\p{P}\s]+$/gu, "");
+
+function extractJapaneseCorrections(originalText, fieldValue, existingDictionary) {
+  // A whole document is not a safe substitute for the pasted span. The monitor
+  // normally supplies that span using its initial field snapshot; if it cannot
+  // locate it, decline ambiguous long-field edits rather than learn prose.
+  if (fieldValue.includes(originalText) || fieldValue.length > originalText.length * 1.5) return [];
+  const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+  const segment = (text) => [...segmenter.segment(text)].filter((part) => part.segment.trim());
+  const original = segment(originalText);
+  const edited = segment(fieldValue);
+  const m = original.length;
+  const n = edited.length;
+  // Bounded quadratic alignment for dictation, not arbitrary documents.
+  if (!m || !n || m * n > 1000000) return [];
+  const equal = (a, b) => a.segment.toLowerCase() === b.segment.toLowerCase();
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = equal(original[i - 1], edited[j - 1])
+        ? dp[i - 1][j - 1] + 1
+        : Math.max(dp[i - 1][j], dp[i][j - 1]);
+    }
+  }
+  const aligned = [];
+  let i = m;
+  let j = n;
+  while (i || j) {
+    if (i && j && equal(original[i - 1], edited[j - 1])) {
+      aligned.push([original[--i], edited[--j]]);
+    } else if (j && (!i || dp[i][j - 1] >= dp[i - 1][j])) {
+      aligned.push([null, edited[--j]]);
+    } else {
+      aligned.push([original[--i], null]);
+    }
+  }
+  aligned.reverse();
+  const runs = [];
+  let run = { original: [], edited: [] };
+  for (const [before, after] of aligned) {
+    if (before && after) {
+      if (run.original.length || run.edited.length) runs.push(run);
+      run = { original: [], edited: [] };
+    } else {
+      if (before) run.original.push(before);
+      if (after) run.edited.push(after);
+    }
+  }
+  if (run.original.length || run.edited.length) runs.push(run);
+  const joinWords = (parts) =>
+    parts
+      .filter((part) => part.isWordLike)
+      .map((part) => part.segment)
+      .join("");
+  let changed = 0;
+  for (const entry of runs) {
+    const before = joinWords(entry.original);
+    const after = joinWords(entry.edited);
+    if (Math.max(before.length, after.length) > 256) return [];
+    changed += editDistance(before, after);
+  }
+  const total = Math.max(joinWords(original).length, joinWords(edited).length);
+  if (!total || changed > total * 0.5) return [];
+
+  const known = new Set(
+    (Array.isArray(existingDictionary) ? existingDictionary : []).map((word) => word.toLowerCase())
+  );
+  const results = [];
+  for (const entry of runs) {
+    const before = stripEdges(entry.original.map((part) => part.segment).join(""));
+    const after = stripEdges(entry.edited.map((part) => part.segment).join(""));
+    const length = [...after].length;
+    if (
+      !before ||
+      !after ||
+      length < 2 ||
+      length > 30 ||
+      before.toLowerCase() === after.toLowerCase()
+    )
+      continue;
+    // Same kanji/katakana/Latin skeleton means only the okurigana changed.
+    const skeleton = before.replace(/\p{Script=Hiragana}/gu, "");
+    if (skeleton && skeleton === after.replace(/\p{Script=Hiragana}/gu, "")) continue;
+    if (!VOCABULARY.test(after)) {
+      // Grammar fragments are not vocabulary. Admit a hiragana word only when
+      // both sides replace one complete word segment, at least three chars.
+      if (
+        !HIRAGANA_WORD.test(before) ||
+        !HIRAGANA_WORD.test(after) ||
+        length < 3 ||
+        entry.original.length !== 1 ||
+        entry.edited.length !== 1 ||
+        !entry.original[0].isWordLike ||
+        !entry.edited[0].isWordLike
+      )
+        continue;
+    }
+    // Do not merge through punctuation into an entire phrase or sentence.
+    if (/[\p{P}\s]/u.test(after)) continue;
+    const normalized = after.toLowerCase();
+    if (!known.has(normalized)) {
+      results.push(after);
+      known.add(normalized);
+    }
+  }
+  return results;
+}
+
 /** Levenshtein edit distance between two strings */
 function editDistance(a, b) {
   const m = a.length;
@@ -151,6 +262,10 @@ function findSubstitutions(origWords, editedWords) {
 function extractCorrections(originalText, fieldValue, existingDictionary) {
   if (!originalText || !fieldValue) return [];
   if (originalText === fieldValue) return [];
+
+  if (CJK.test(originalText) || CJK.test(fieldValue)) {
+    return extractJapaneseCorrections(originalText, fieldValue, existingDictionary);
+  }
 
   const editedRegion = findEditedRegion(originalText, fieldValue);
   if (editedRegion === originalText) return [];

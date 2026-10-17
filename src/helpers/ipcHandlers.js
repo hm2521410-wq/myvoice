@@ -3345,7 +3345,7 @@ class IPCHandlers {
             debugLogger.debug("[AutoLearn] Starting monitoring", {
               textPreview: text.substring(0, 80),
             });
-            this.textEditMonitor.startMonitoring(text, 30000, { targetPid });
+            this.textEditMonitor.startMonitoring(textToPaste, 30000, { targetPid });
           } catch (err) {
             debugLogger.debug("[AutoLearn] Failed to start monitoring", { error: err.message });
           }
