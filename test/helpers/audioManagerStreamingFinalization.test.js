@@ -107,6 +107,60 @@ test("Soniox refuses incomplete finalization and retains the recording without p
   assert.deepEqual(published, []);
 });
 
+for (const [provider, model] of [
+  ["openai", "gpt-5-nano"],
+  ["gemini", "gemini-3.5-flash-lite"],
+]) {
+  test(`Soniox final transcripts run through existing ${provider} cleanup before delivery`, async (t) => {
+    const AudioManager = await loadManagerClass(t, {
+      "/stores/settingsStore": `
+        export const getSettings = () => globalThis.__streamingFinalizationSettings;
+        export const getEffectiveCleanupModel = () => ${JSON.stringify(model)};
+        export const selectResolvedLLMConfig = () => ({ model: ${JSON.stringify(model)}, provider: ${JSON.stringify(provider)}, mode: "providers" });
+        export const isCloudCleanupMode = () => false;
+        export const isCloudDictationAgentMode = () => false;
+        export const isCloudTranslationMode = () => false;
+      `,
+    });
+    Object.assign(globalThis.__streamingFinalizationSettings, {
+      useCleanupModel: true,
+      useDictationAgent: false,
+      cloudTranscriptionProvider: "soniox",
+      cleanupProvider: provider,
+      cleanupModel: model,
+      cleanupMode: "providers",
+      uiLanguage: "ja",
+    });
+    const { manager } = createFinalizingManager(AudioManager);
+    const raw = "えっと、この性的な情報を確認します";
+    const cleaned = "この静的な情報を確認します。";
+    manager.getStreamingProviderName = () => "soniox";
+    manager.getStreamingProvider = () => ({
+      finalizeAcknowledged: true,
+      requireAcknowledgedFinal: true,
+      finalize: async () => ({ success: true, text: raw }),
+      stop: async () => ({ success: true, model: "stt-rt-v5" }),
+    });
+    const calls = [];
+    manager.processWithReasoningModel = async (...args) => {
+      calls.push(args);
+      return cleaned;
+    };
+    manager.finalizeChineseScript = async (text) => text;
+    let completion;
+    manager.onTranscriptionComplete = (result) => {
+      completion = result;
+    };
+    globalThis.window.dispatchEvent = () => true;
+    assert.equal(await manager.stopStreamingRecording(), true);
+    assert.equal(calls[0][0], raw);
+    assert.equal(calls[0][1], model);
+    assert.equal(calls[0][3].inferenceScope, "dictationCleanup");
+    assert.equal(completion.text, cleaned);
+    assert.equal(completion.rawText, raw);
+  });
+}
+
 test("streamed selection failures keep local error parameters and recovery details without publishing text", async (t) => {
   const AudioManager = await loadManagerClass(t, {
     "/config/prompts": "export const resolvePrompt = () => 'agent prompt';",

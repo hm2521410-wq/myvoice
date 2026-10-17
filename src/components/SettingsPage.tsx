@@ -52,6 +52,7 @@ import NixOsPasteInfo from "./ui/NixOsPasteInfo";
 import TranscriptionModelPicker from "./TranscriptionModelPicker";
 import SelfHostedPanel from "./SelfHostedPanel";
 import DictionaryFileImport from "./DictionaryFileImport";
+import CleanupModelSuggestion from "./CleanupModelSuggestion";
 import {
   ConfirmDialog,
   AlertDialog,
@@ -869,6 +870,7 @@ function AiModelsSection({ useCleanupModel, setUseCleanupModel, toast }: AiModel
       {useCleanupModel && (
         <>
           <InferenceConfigEditor scope="dictationCleanup" onModeChange={handleCleanupModeChange} />
+          <CleanupModelSuggestion />
           <GpuDeviceSelector purpose="intelligence" />
         </>
       )}

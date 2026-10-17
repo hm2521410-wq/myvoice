@@ -2176,7 +2176,8 @@
         "availableTitle": "Configuration de l'organisation disponible",
         "availableDescription": "Utilisez {{provider}} sans gérer d'identifiants.",
         "useManaged": "Utiliser la version gérée"
-      }
+      },
+      "useSuggestedCleanup": "Utiliser {{model}} ({{provider}})"
     },
     "developer": {
       "clearCache": "Vider le cache",

@@ -1882,7 +1882,8 @@
         "availableTitle": "Configurazione dell'organizzazione disponibile",
         "availableDescription": "Usa {{provider}} senza gestire credenziali.",
         "useManaged": "Usa la versione gestita"
-      }
+      },
+      "useSuggestedCleanup": "Usa {{model}} ({{provider}})"
     },
     "developer": {
       "clearCache": "Svuota cache",

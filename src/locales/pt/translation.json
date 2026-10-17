@@ -1861,7 +1861,8 @@
         "availableTitle": "Configuração da organização disponível",
         "availableDescription": "Use {{provider}} sem gerenciar credenciais.",
         "useManaged": "Usar gerenciado"
-      }
+      },
+      "useSuggestedCleanup": "Usar {{model}} ({{provider}})"
     },
     "developer": {
       "clearCache": "Limpar cache",

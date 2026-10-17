@@ -2176,7 +2176,8 @@
         "availableTitle": "Einrichtung der Organisation verfügbar",
         "availableDescription": "{{provider}} ohne Verwaltung von Anmeldedaten nutzen.",
         "useManaged": "Verwaltet nutzen"
-      }
+      },
+      "useSuggestedCleanup": "{{model}} verwenden ({{provider}})"
     },
     "developer": {
       "clearCache": "Cache leeren",

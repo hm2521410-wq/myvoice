@@ -1882,7 +1882,8 @@
         "availableTitle": "組織の設定が利用できます",
         "availableDescription": "認証情報を管理せずに {{provider}} を使用できます。",
         "useManaged": "マネージドを使用"
-      }
+      },
+      "useSuggestedCleanup": "{{provider}} の {{model}} を使う"
     },
     "developer": {
       "clearCache": "キャッシュをクリア",

@@ -1882,7 +1882,8 @@
         "availableTitle": "可使用組織設定",
         "availableDescription": "使用 {{provider}}，無需管理憑證。",
         "useManaged": "使用託管設定"
-      }
+      },
+      "useSuggestedCleanup": "使用{{model}}（{{provider}}）"
     },
     "developer": {
       "clearCache": "清除快取",

@@ -2176,7 +2176,8 @@
         "availableTitle": "Organization setup available",
         "availableDescription": "Use {{provider}} without managing credentials.",
         "useManaged": "Use managed"
-      }
+      },
+      "useSuggestedCleanup": "Use {{model}} ({{provider}})"
     },
     "developer": {
       "clearCache": "Clear Cache",

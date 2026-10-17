@@ -3534,7 +3534,8 @@
         "availableTitle": "إعداد المؤسسة متاح",
         "availableDescription": "استخدم {{provider}} دون إدارة بيانات الاعتماد.",
         "useManaged": "استخدام الإعداد المُدار"
-      }
+      },
+      "useSuggestedCleanup": "استخدام {{model}} ({{provider}})"
     },
     "developer": {
       "clearCache": "مسح ذاكرة التخزين المؤقت",
