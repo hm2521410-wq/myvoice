@@ -2740,7 +2740,8 @@
         "corti_corti_s1_instant": "Modelo sanitario rápido, sin traza de razonamiento",
         "corti_corti_s1": "Modelo clínico más capaz con razonamiento",
         "corti_corti_s1_mini_instant": "Modelo sanitario compacto, el más rápido y económico",
-        "corti_corti_s1_mini": "Modelo clínico compacto con razonamiento a mitad de precio"
+        "corti_corti_s1_mini": "Modelo clínico compacto con razonamiento a mitad de precio",
+        "gemini_gemini_3_8_flash": "Modelo Gemini más reciente, rápido y de alta capacidad"
       },
       "enterprise": {
         "bedrock_claude_fable_5": "El modelo Claude más capaz. Ideal para las tareas de asistente más difíciles.",
@@ -4959,5 +4960,25 @@
     "permissionDenied": "Denegado",
     "permissionRestricted": "Restringido",
     "permissionNotDetermined": "No solicitado"
+  },
+  "myvoice": {
+    "primary": "Primary cleanup provider",
+    "fallback": "Fallback cleanup provider",
+    "cleanupSwitched": "Cleaning up with {{provider}} because the primary provider is unavailable ({{reason}}).",
+    "cleanupRecovered": "Cleanup with {{provider}} is working again.",
+    "cleanupRaw": "Cleanup was unavailable. The raw transcript will be pasted.",
+    "reasons": {
+      "PROVIDER_QUOTA_EXHAUSTED": "balance or quota exhausted",
+      "PROVIDER_AUTH_FAILED": "invalid API key",
+      "API_KEY_MISSING": "API key missing",
+      "PROVIDER_ACCESS_DENIED": "access denied",
+      "PROVIDER_RATE_LIMITED": "rate limited",
+      "PROVIDER_UNAVAILABLE": "provider unavailable",
+      "PROVIDER_TIMEOUT": "request timed out",
+      "PROVIDER_UNREACHABLE": "connection failed",
+      "PROVIDER_NO_RESPONSE": "no response",
+      "PROVIDER_ERROR": "provider error",
+      "PROVIDER_MODEL_NOT_FOUND": "model unavailable"
+    }
   }
 }

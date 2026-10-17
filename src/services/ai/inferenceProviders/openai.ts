@@ -204,7 +204,7 @@ export const openaiProvider: InferenceProvider = {
     if (isOpenRouter || dialect) {
       endpointCandidates = [{ url: buildApiUrl(openAiBase, "/chat/completions"), type: "chat" }];
     } else {
-      await detectServerType(openAiBase);
+      if (!config.failoverAttempt) await detectServerType(openAiBase);
       endpointCandidates = getEndpointCandidates(openAiBase);
     }
     const isCustomEndpoint = openAiBase !== API_ENDPOINTS.OPENAI_BASE;
@@ -232,11 +232,14 @@ export const openaiProvider: InferenceProvider = {
         model,
         textLength: text.length,
         hasApiKey: !!apiKey,
-        apiKeyPreview: apiKey ? `${apiKey.substring(0, 8)}...` : "(none)",
+        keyLength: apiKey.length,
       });
     }
 
-    const retryStrategy = createApiRetryStrategy();
+    const retryStrategy = {
+      ...createApiRetryStrategy(),
+      ...(config.failoverAttempt ? { maxRetries: 0 } : {}),
+    };
     const response = await withRetry(async () => {
       let lastError: Error | null = null;
       let lastRetryableError: Error | null = null;
@@ -298,7 +301,9 @@ export const openaiProvider: InferenceProvider = {
                   ...openCodeHeaders,
                 },
                 body: JSON.stringify(requestBody),
-                signal: controller.signal,
+                signal: config.signal
+                  ? AbortSignal.any([controller.signal, config.signal])
+                  : controller.signal,
               }),
             requestBody,
             (details) => logger.logReasoning("OPENAI_PARAM_FALLBACK", { endpoint, ...details })
@@ -343,6 +348,7 @@ export const openaiProvider: InferenceProvider = {
           if ((error as Error).name === "AbortError") {
             throw llmRequestTimeoutError(timeoutSeconds);
           }
+          if (config.failoverAttempt) throw error;
           lastError = error as Error;
           if (retryStrategy.shouldRetry(lastError)) {
             lastRetryableError = lastError;

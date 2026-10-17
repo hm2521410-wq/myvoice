@@ -2828,6 +2828,7 @@ declare global {
       }>;
 
       // Usage limit events
+      showProviderNotice?: (message: string) => void;
       notifyLimitReached?: (data: { wordsUsed: number; limit: number }) => void;
       onLimitReached?: (
         callback: (data: { wordsUsed: number; limit: number }) => void

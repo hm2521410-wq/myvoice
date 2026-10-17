@@ -1,6 +1,15 @@
 const { OrukeetStreaming, MANAGED_STREAM_OPTIONS } = require("./orukeetStreaming");
 const { connectManagedOrukeet } = require("./orukeetCloudSession");
-const { ipcMain, app, shell, BrowserWindow, systemPreferences, net, session } = require("electron");
+const {
+  ipcMain,
+  app,
+  shell,
+  BrowserWindow,
+  systemPreferences,
+  net,
+  session,
+  Notification,
+} = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -1530,6 +1539,12 @@ class IPCHandlers {
   }
 
   setupHandlers() {
+    ipcMain.on("myvoice-provider-notice", (_event, message) => {
+      if (typeof message === "string" && message.length <= 1000 && Notification?.isSupported()) {
+        new Notification({ title: "myvoice", body: message }).show();
+      }
+    });
+
     ipcMain.handle("onboarding-set-window-mode", (_event, mode) =>
       this.windowManager.setOnboardingWindowMode(mode)
     );

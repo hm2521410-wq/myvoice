@@ -2688,7 +2688,8 @@
         "corti_corti_s1_instant": "高速なヘルスケアモデル、推論トレースなし",
         "corti_corti_s1": "推論対応の最も高性能な臨床モデル",
         "corti_corti_s1_mini_instant": "コンパクトなヘルスケアモデル、最速かつ最も低コスト",
-        "corti_corti_s1_mini": "推論対応のコンパクトな臨床モデルを半額で"
+        "corti_corti_s1_mini": "推論対応のコンパクトな臨床モデルを半額で",
+        "gemini_gemini_3_8_flash": "最新の高速で高性能な Gemini モデル"
       },
       "enterprise": {
         "bedrock_claude_fable_5": "最も高性能な Claude モデル。最も難しいアシスタントタスクに最適です。",
@@ -4959,5 +4960,25 @@
     "permissionDenied": "拒否",
     "permissionRestricted": "制限あり",
     "permissionNotDetermined": "未要求"
+  },
+  "myvoice": {
+    "primary": "清書の優先プロバイダー",
+    "fallback": "清書の予備プロバイダー",
+    "cleanupSwitched": "優先プロバイダーが使えないため、{{provider}} で清書しています（理由：{{reason}}）。",
+    "cleanupRecovered": "{{provider}} での清書が再び使えるようになりました。",
+    "cleanupRaw": "清書できなかったので、文字起こしをそのまま貼り付けます。",
+    "reasons": {
+      "PROVIDER_QUOTA_EXHAUSTED": "残高・利用枠不足",
+      "PROVIDER_AUTH_FAILED": "API キーが無効",
+      "API_KEY_MISSING": "API キーが未設定",
+      "PROVIDER_ACCESS_DENIED": "アクセスできません",
+      "PROVIDER_RATE_LIMITED": "利用回数の制限",
+      "PROVIDER_UNAVAILABLE": "サービスが利用できません",
+      "PROVIDER_TIMEOUT": "時間切れ",
+      "PROVIDER_UNREACHABLE": "接続できません",
+      "PROVIDER_NO_RESPONSE": "応答がありません",
+      "PROVIDER_ERROR": "サービスのエラー",
+      "PROVIDER_MODEL_NOT_FOUND": "モデルが利用できません"
+    }
   }
 }

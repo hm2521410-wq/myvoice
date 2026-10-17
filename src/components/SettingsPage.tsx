@@ -1,3 +1,4 @@
+import CleanupProviderOrder from "./CleanupProviderOrder";
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
@@ -871,6 +872,7 @@ function AiModelsSection({ useCleanupModel, setUseCleanupModel, toast }: AiModel
         <>
           <InferenceConfigEditor scope="dictationCleanup" onModeChange={handleCleanupModeChange} />
           <CleanupModelSuggestion />
+          <CleanupProviderOrder />
           <GpuDeviceSelector purpose="intelligence" />
         </>
       )}

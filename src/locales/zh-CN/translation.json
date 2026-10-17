@@ -2688,7 +2688,8 @@
         "corti_corti_s1_instant": "快速医疗模型，无推理过程",
         "corti_corti_s1": "功能最强的临床模型，带推理",
         "corti_corti_s1_mini_instant": "紧凑型医疗模型，最快且成本最低",
-        "corti_corti_s1_mini": "紧凑型临床模型，半价提供推理"
+        "corti_corti_s1_mini": "紧凑型临床模型，半价提供推理",
+        "gemini_gemini_3_8_flash": "最新、快速且高能力的 Gemini 模型"
       },
       "enterprise": {
         "bedrock_claude_fable_5": "最强大的 Claude 模型。最适合最具挑战性的助手任务。",
@@ -4959,5 +4960,25 @@
     "permissionDenied": "已拒绝",
     "permissionRestricted": "受限",
     "permissionNotDetermined": "尚未请求"
+  },
+  "myvoice": {
+    "primary": "Primary cleanup provider",
+    "fallback": "Fallback cleanup provider",
+    "cleanupSwitched": "Cleaning up with {{provider}} because the primary provider is unavailable ({{reason}}).",
+    "cleanupRecovered": "Cleanup with {{provider}} is working again.",
+    "cleanupRaw": "Cleanup was unavailable. The raw transcript will be pasted.",
+    "reasons": {
+      "PROVIDER_QUOTA_EXHAUSTED": "balance or quota exhausted",
+      "PROVIDER_AUTH_FAILED": "invalid API key",
+      "API_KEY_MISSING": "API key missing",
+      "PROVIDER_ACCESS_DENIED": "access denied",
+      "PROVIDER_RATE_LIMITED": "rate limited",
+      "PROVIDER_UNAVAILABLE": "provider unavailable",
+      "PROVIDER_TIMEOUT": "request timed out",
+      "PROVIDER_UNREACHABLE": "connection failed",
+      "PROVIDER_NO_RESPONSE": "no response",
+      "PROVIDER_ERROR": "provider error",
+      "PROVIDER_MODEL_NOT_FOUND": "model unavailable"
+    }
   }
 }

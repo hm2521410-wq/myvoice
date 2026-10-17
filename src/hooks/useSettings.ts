@@ -56,6 +56,7 @@ export interface CleanupSettings {
   useDictationAgent: boolean;
   cleanupModel: string;
   cleanupProvider: string;
+  cleanupProviderOrder: string;
   cleanupCloudBaseUrl?: string;
   cleanupCloudMode: string;
   cleanupMode: InferenceMode;
@@ -324,6 +325,7 @@ function useSettingsInternal() {
     useCleanupModel: store.useCleanupModel,
     useDictationAgent: store.useDictationAgent,
     cleanupModel: store.cleanupModel,
+    cleanupProviderOrder: store.cleanupProviderOrder,
     cleanupProvider: store.cleanupProvider,
     openaiApiKey: store.openaiApiKey,
     anthropicApiKey: store.anthropicApiKey,

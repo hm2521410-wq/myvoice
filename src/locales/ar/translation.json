@@ -316,7 +316,8 @@
         "corti_corti_s1": "النموذج السريري الأكثر قدرة مع الاستنتاج",
         "corti_corti_s1_mini_instant": "نموذج رعاية صحية مدمج، الأسرع والأقل تكلفة",
         "corti_corti_s1_mini": "نموذج سريري مدمج مع استنتاج بنصف السعر",
-        "tinfoil_glm_5_3": "نموذج خاص للهندسة البرمجية بقدرات وكيلية في بيئات معزولة وآمنة، سياق 1M"
+        "tinfoil_glm_5_3": "نموذج خاص للهندسة البرمجية بقدرات وكيلية في بيئات معزولة وآمنة، سياق 1M",
+        "gemini_gemini_3_8_flash": "أحدث نموذج Gemini سريع وعالي القدرة"
       },
       "enterprise": {
         "bedrock_claude_fable_5": "نموذج Claude الأكثر قدرة. الأفضل لأصعب مهام المساعد.",
@@ -5081,5 +5082,25 @@
     "permissionDenied": "مرفوض",
     "permissionRestricted": "مقيّد",
     "permissionNotDetermined": "لم يُطلب"
+  },
+  "myvoice": {
+    "primary": "Primary cleanup provider",
+    "fallback": "Fallback cleanup provider",
+    "cleanupSwitched": "Cleaning up with {{provider}} because the primary provider is unavailable ({{reason}}).",
+    "cleanupRecovered": "Cleanup with {{provider}} is working again.",
+    "cleanupRaw": "Cleanup was unavailable. The raw transcript will be pasted.",
+    "reasons": {
+      "PROVIDER_QUOTA_EXHAUSTED": "balance or quota exhausted",
+      "PROVIDER_AUTH_FAILED": "invalid API key",
+      "API_KEY_MISSING": "API key missing",
+      "PROVIDER_ACCESS_DENIED": "access denied",
+      "PROVIDER_RATE_LIMITED": "rate limited",
+      "PROVIDER_UNAVAILABLE": "provider unavailable",
+      "PROVIDER_TIMEOUT": "request timed out",
+      "PROVIDER_UNREACHABLE": "connection failed",
+      "PROVIDER_NO_RESPONSE": "no response",
+      "PROVIDER_ERROR": "provider error",
+      "PROVIDER_MODEL_NOT_FOUND": "model unavailable"
+    }
   }
 }

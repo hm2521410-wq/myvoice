@@ -6,6 +6,9 @@ import {
   isEnterpriseProvider,
   type EnterpriseProvider,
 } from "../models/ModelRegistry";
+import { CleanupFailover, cleanupChain, usesCleanupFailover } from "../helpers/cleanupFailover.js";
+import { providerNotice } from "../utils/providerNotice";
+import i18n from "../i18n";
 import { BaseReasoningService, ReasoningConfig } from "./BaseReasoningService";
 import { SecureCache } from "../utils/SecureCache";
 import { withRetry, createApiRetryStrategy, httpError } from "../utils/retry";
@@ -118,6 +121,7 @@ function logParamFallback(logEvent: string) {
 }
 
 class ReasoningService extends BaseReasoningService {
+  private cleanupFailover = new CleanupFailover();
   private apiKeyCache: SecureCache<string>;
   private static readonly MAX_TOOL_STEPS = 20;
   private cacheCleanupStop: (() => void) | undefined;
@@ -485,6 +489,51 @@ class ReasoningService extends BaseReasoningService {
     ({ model, config } = managed);
     const trimmedModel = model?.trim?.() || "";
     const settings = getSettings();
+    if (
+      config.inferenceScope === "dictationCleanup" &&
+      !config.provider &&
+      !config.systemPrompt &&
+      !config.requiresAgent &&
+      usesCleanupFailover(settings)
+    ) {
+      return this.cleanupFailover.run(
+        text,
+        cleanupChain(settings),
+        async (choice, signal) => {
+          if (!(await this.providerContext.getApiKey(choice.provider))) {
+            throw providerError(PROVIDER_ERROR_CODES.KEY_MISSING, {
+              provider: choice.provider,
+              surface: "llm",
+            });
+          }
+          return this.processText(text, choice.model, agentName, {
+            ...config,
+            provider: choice.provider,
+            signal,
+            failoverAttempt: true,
+            temperature: choice.provider === "gemini" ? undefined : 0,
+          });
+        },
+        ({ state, primary, reason }) => {
+          providerNotice(
+            state === "raw"
+              ? "cleanupRaw"
+              : state === primary
+                ? "cleanupRecovered"
+                : "cleanupSwitched",
+            {
+              provider:
+                state === "openai"
+                  ? "OpenAI"
+                  : state === "gemini-lite"
+                    ? "Gemini Flash-Lite"
+                    : "Gemini",
+              reason: String(i18n.t(`myvoice.reasons.${reason}`)),
+            }
+          );
+        }
+      );
+    }
     const validateCleanup =
       config.inferenceScope === "dictationCleanup" &&
       !config.systemPrompt &&

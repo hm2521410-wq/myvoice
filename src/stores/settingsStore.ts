@@ -1126,6 +1126,7 @@ export interface SettingsState
   setUseDictationAgent: (value: boolean) => void;
   setCleanupModel: (value: string) => void;
   setCleanupProvider: (value: string) => void;
+  setCleanupProviderOrder: (value: string) => void;
   setUiLanguage: (language: string) => void;
 
   setOpenaiApiKey: (key: string) => void;
@@ -1549,6 +1550,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   useDictationAgent: readBoolean("useDictationAgent", true),
   cleanupModel: readString("cleanupModel", ""),
   cleanupProvider: readString("cleanupProvider", "openai"),
+  cleanupProviderOrder: readString("cleanupProviderOrder", "openai,gemini,gemini-lite"),
 
   // Secrets hydrate from main process in initializeSettings, never from localStorage.
   openaiApiKey: "",
@@ -2087,6 +2089,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setUseCleanupModel: createBooleanSetter("useCleanupModel"),
   setUseDictationAgent: createBooleanSetter("useDictationAgent"),
   setCleanupProvider: createStringSetter("cleanupProvider"),
+  setCleanupProviderOrder: createStringSetter("cleanupProviderOrder"),
   setCleanupModel: createStringSetter("cleanupModel"),
 
   // Replaces the whole dictionary: anything absent from `words` is deleted.
@@ -2656,6 +2659,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       s.setUseDictationAgent(settings.useDictationAgent);
     if (settings.cleanupModel !== undefined) s.setCleanupModel(settings.cleanupModel);
     if (settings.cleanupProvider !== undefined) s.setCleanupProvider(settings.cleanupProvider);
+    if (settings.cleanupProviderOrder !== undefined)
+      s.setCleanupProviderOrder(settings.cleanupProviderOrder);
     if (settings.cleanupCloudBaseUrl !== undefined)
       s.setCleanupCloudBaseUrl(settings.cleanupCloudBaseUrl);
     if (settings.cleanupCloudMode !== undefined) s.setCleanupCloudMode(settings.cleanupCloudMode);

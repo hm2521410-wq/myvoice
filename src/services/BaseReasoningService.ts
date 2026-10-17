@@ -6,6 +6,8 @@ import type { InferenceScope } from "../config/inferenceScopes";
 import type { ScreenContextImage } from "../types/electron";
 
 export interface ReasoningConfig {
+  signal?: AbortSignal;
+  failoverAttempt?: boolean;
   maxTokens?: number;
   temperature?: number;
   contextSize?: number;
