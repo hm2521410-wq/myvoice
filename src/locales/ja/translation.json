@@ -3428,7 +3428,12 @@
     "emptyTitle": "辞書に単語を追加しましょう",
     "emptyDescription": "{{agentName}}に正しく認識してほしい言葉を追加しましょう。名前、ツール、略語など。",
     "addFirstWord": "最初の単語を追加",
-    "agentDefault": "デフォルトで追加済み"
+    "agentDefault": "デフォルトで追加済み",
+    "importFile": "ファイルからインポート",
+    "importFileDescription": "JSONまたはテキストファイルから辞書に単語を追加します。",
+    "importFileComplete": "辞書に{{count}}語を追加しました",
+    "importFileFailed": "辞書をインポートできませんでした",
+    "importFileInvalid": "単語一覧のJSONファイル、または1行に1語ずつ書かれたテキストファイルを選んでください。"
   },
   "referral": {
     "title": "紹介して特典をゲット",

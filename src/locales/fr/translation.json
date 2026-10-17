@@ -3851,7 +3851,12 @@
     "emptyTitle": "Ajoutez des mots à votre dictionnaire",
     "emptyDescription": "Ajoutez les mots que {{agentName}} doit toujours reconnaître : noms, outils, acronymes.",
     "addFirstWord": "Ajoutez votre premier mot",
-    "agentDefault": "Ajouté par défaut"
+    "agentDefault": "Ajouté par défaut",
+    "importFile": "Importer un fichier",
+    "importFileDescription": "Ajoutez des mots au dictionnaire depuis un fichier JSON ou texte.",
+    "importFileComplete": "Entrées ajoutées : {{count}}",
+    "importFileFailed": "Impossible d’importer le dictionnaire",
+    "importFileInvalid": "Choisissez une liste de mots JSON ou un fichier texte avec un mot par ligne."
   },
   "support": {
     "documentation": "Documentation",

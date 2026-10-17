@@ -51,6 +51,7 @@ import PasteToolsInfo from "./ui/PasteToolsInfo";
 import NixOsPasteInfo from "./ui/NixOsPasteInfo";
 import TranscriptionModelPicker from "./TranscriptionModelPicker";
 import SelfHostedPanel from "./SelfHostedPanel";
+import DictionaryFileImport from "./DictionaryFileImport";
 import {
   ConfirmDialog,
   AlertDialog,
@@ -3460,6 +3461,16 @@ export default function SettingsPage({
 
             {/* Dictionary */}
             <div>
+              <SettingsPanel>
+                <SettingsPanelRow>
+                  <SettingsRow
+                    label={t("dictionary.importFile")}
+                    description={t("dictionary.importFileDescription")}
+                  >
+                    <DictionaryFileImport />
+                  </SettingsRow>
+                </SettingsPanelRow>
+              </SettingsPanel>
               <SectionHeader
                 title={t("settingsPage.dictionary.autoLearnTitle", {
                   defaultValue: "Auto-learn from corrections",

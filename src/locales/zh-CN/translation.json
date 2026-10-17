@@ -3500,7 +3500,12 @@
     "emptyTitle": "向词典添加词语",
     "emptyDescription": "添加希望{{agentName}}始终识别正确的词：名字、工具、缩写。",
     "addFirstWord": "添加第一个词",
-    "agentDefault": "默认添加"
+    "agentDefault": "默认添加",
+    "importFile": "导入文件",
+    "importFileDescription": "从JSON或文本文件向词典添加词条。",
+    "importFileComplete": "已添加词条：{{count}}",
+    "importFileFailed": "无法导入词典",
+    "importFileInvalid": "请选择JSON词表，或每行一个词条的文本文件。"
   },
   "insights": {
     "title": "统计",

@@ -22,6 +22,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 import { useToast } from "./ui/useToast";
 import SnippetsView from "./SnippetsView";
 import DictionaryEmptyIllustration from "./DictionaryEmptyIllustration";
+import DictionaryFileImport from "./DictionaryFileImport";
 import { useSettings } from "../hooks/useSettings";
 import { getAgentName } from "../utils/agentName";
 import { parseDictionaryImportText } from "../helpers/dictionaryImport";
@@ -217,6 +218,9 @@ export default function DictionaryView() {
       <TabsContent value="dictionary" className="flex-1 min-h-0 mt-0 overflow-y-auto">
         <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "flex flex-col gap-3 px-6 py-5")}>
           {/* ─── Add word ─── */}
+          <div className="flex justify-end">
+            <DictionaryFileImport />
+          </div>
           {userWords.length > 0 && addWordInput}
 
           {/* ─── Bulk import ─── */}

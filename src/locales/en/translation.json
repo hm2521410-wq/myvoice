@@ -3851,7 +3851,12 @@
     "emptyTitle": "Add words to your dictionary",
     "emptyDescription": "Add words for {{agentName}} to always get right: names, tools, acronyms.",
     "addFirstWord": "Add your first word",
-    "agentDefault": "Added by default"
+    "agentDefault": "Added by default",
+    "importFile": "Import file",
+    "importFileDescription": "Add dictionary words from a JSON or text file.",
+    "importFileComplete": "Entries added: {{count}}",
+    "importFileFailed": "Could not import dictionary",
+    "importFileInvalid": "Choose a JSON word list or a text file with one word per line."
   },
   "support": {
     "documentation": "Documentation",

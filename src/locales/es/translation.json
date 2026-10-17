@@ -3552,7 +3552,12 @@
     "emptyTitle": "Añade palabras a tu diccionario",
     "emptyDescription": "Añade palabras que {{agentName}} siempre debe reconocer: nombres, herramientas, siglas.",
     "addFirstWord": "Añade tu primera palabra",
-    "agentDefault": "Añadido por defecto"
+    "agentDefault": "Añadido por defecto",
+    "importFile": "Importar archivo",
+    "importFileDescription": "Añade palabras al diccionario desde un archivo JSON o de texto.",
+    "importFileComplete": "Entradas añadidas: {{count}}",
+    "importFileFailed": "No se pudo importar el diccionario",
+    "importFileInvalid": "Elige una lista de palabras JSON o un archivo de texto con una palabra por línea."
   },
   "insights": {
     "title": "Estadísticas",

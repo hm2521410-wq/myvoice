@@ -3500,7 +3500,12 @@
     "emptyTitle": "將詞語加入字典",
     "emptyDescription": "新增希望{{agentName}}始終辨識正確的詞：名字、工具、縮寫。",
     "addFirstWord": "新增第一個詞",
-    "agentDefault": "預設加入"
+    "agentDefault": "預設加入",
+    "importFile": "匯入檔案",
+    "importFileDescription": "從JSON或文字檔案向詞典新增詞條。",
+    "importFileComplete": "已新增詞條：{{count}}",
+    "importFileFailed": "無法匯入詞典",
+    "importFileInvalid": "請選擇JSON詞表，或每行一個詞條的文字檔案。"
   },
   "insights": {
     "title": "統計",

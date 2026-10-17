@@ -3851,7 +3851,12 @@
     "emptyTitle": "Füge Wörter zu deinem Wörterbuch hinzu",
     "emptyDescription": "Füge Wörter hinzu, die {{agentName}} immer richtig erkennen soll: Namen, Tools, Abkürzungen.",
     "addFirstWord": "Füge dein erstes Wort hinzu",
-    "agentDefault": "Standardmäßig enthalten"
+    "agentDefault": "Standardmäßig enthalten",
+    "importFile": "Datei importieren",
+    "importFileDescription": "Wörter aus einer JSON- oder Textdatei zum Wörterbuch hinzufügen.",
+    "importFileComplete": "Hinzugefügte Einträge: {{count}}",
+    "importFileFailed": "Wörterbuch konnte nicht importiert werden",
+    "importFileInvalid": "Wählen Sie eine JSON-Wortliste oder eine Textdatei mit einem Wort pro Zeile."
   },
   "support": {
     "documentation": "Dokumentation",

@@ -11,3 +11,39 @@ export function parseDictionaryImportText(text) {
     .map((w) => w.trim())
     .filter(Boolean);
 }
+
+/** File import preserves commas inside terms; .txt is one entry per line. */
+export function parseDictionaryFile(text, fileName) {
+  const content = String(text ?? "").replace(/^\uFEFF/, "");
+  let words;
+  if (/\.json$/i.test(fileName)) {
+    const parsed = JSON.parse(content);
+    words = Array.isArray(parsed) ? parsed : parsed?.words;
+    if (!Array.isArray(words)) throw new Error("Invalid dictionary JSON shape");
+  } else if (/\.txt$/i.test(fileName)) {
+    words = content.split(/\r?\n/);
+  } else {
+    throw new Error("Unsupported dictionary file format");
+  }
+  const seen = new Set();
+  return words
+    .filter((word) => typeof word === "string")
+    .map((word) => word.trim())
+    .filter((word) => {
+      const normalized = word.toLowerCase();
+      if (!word || seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    });
+}
+
+// Both the file picker and local import verification write through the same
+// settings delta as manual Dictionary edits (SQLite, persistence and sync).
+export function applyDictionaryFileImport(text, fileName, store) {
+  const existing = new Set(store.customDictionary.map((word) => word.trim().toLowerCase()));
+  const additions = parseDictionaryFile(text, fileName).filter(
+    (word) => !existing.has(word.toLowerCase())
+  );
+  if (additions.length) store.updateCustomDictionary({ add: additions });
+  return additions.length;
+}
