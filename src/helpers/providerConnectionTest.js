@@ -1,4 +1,5 @@
 const ENDPOINTS = {
+  soniox: "https://api.soniox.com/v1/models",
   openai: "https://api.openai.com/v1/models",
   groq: "https://api.groq.com/openai/v1/models",
   xai: "https://api.x.ai/v1/models",

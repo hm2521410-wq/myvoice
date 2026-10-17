@@ -58,7 +58,7 @@ const PROVIDER_KEY_MISSING_MESSAGE_KEY =
 // realtime too, yet it batches through the proxy. Every other "realtime-only"
 // decision (dictationStreamingRouting, audioManager.shouldUseStreaming, the
 // upload picker and selector) derives from this set.
-export const STREAMING_ONLY_PROVIDERS = new Set(["deepgram", "assemblyai"]);
+export const STREAMING_ONLY_PROVIDERS = new Set(["deepgram", "assemblyai", "soniox"]);
 
 export interface TranscriptionRouteSettings {
   transcriptionMode?: string;
@@ -202,6 +202,7 @@ export function resolveByokModel(provider: string, configuredModel?: string): st
   if (provider === "gemini") return "gemini-3.5-transcribe";
   if (provider === "deepgram") return "nova-3";
   if (provider === "assemblyai") return "universal-3-5-pro";
+  if (provider === "soniox") return "stt-rt-v5";
   return "gpt-transcribe";
 }
 

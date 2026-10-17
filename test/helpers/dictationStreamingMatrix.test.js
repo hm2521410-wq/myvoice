@@ -19,6 +19,7 @@ const loadMeeting = () => import("../../src/helpers/meetingStreamingProviders.js
 const RENDERER_STREAMING_PROVIDERS = [
   "deepgram",
   "assemblyai",
+  "soniox",
   "openai-realtime",
   "gemini",
   "corti",
@@ -41,6 +42,16 @@ const settingsWith = (overrides) => ({ ...SETTINGS_DEFAULTS, ...overrides });
 
 // [description, { settings, context, sttConfig }, expected provider name]
 const RESOLUTION_MATRIX = [
+  [
+    "Soniox BYOK streams even with a stale OpenAI model",
+    {
+      settings: settingsWith({
+        cloudTranscriptionProvider: "soniox",
+        cloudTranscriptionMode: "byok",
+      }),
+    },
+    "soniox",
+  ],
   ["default config (the #1624 repro) resolves to openai-realtime", {}, "openai-realtime"],
   [
     "gpt-4o-transcribe also resolves to openai-realtime",

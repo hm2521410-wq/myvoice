@@ -8,6 +8,13 @@
 // (guarded by test/helpers/secretKeys.test.js).
 const BYOK_API_KEYS = [
   {
+    base: "soniox",
+    env: "SONIOX_API_KEY",
+    get: "getSonioxKey",
+    save: "saveSonioxKey",
+    storeKey: "sonioxApiKey",
+  },
+  {
     base: "openai",
     env: "OPENAI_API_KEY",
     get: "getOpenAIKey",

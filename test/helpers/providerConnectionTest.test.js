@@ -4,6 +4,22 @@ const providerTest = require("../../src/helpers/providerConnectionTest.js");
 
 const { resolveProviderRequest, testProviderConnection } = providerTest;
 
+test("Soniox tests its actual model list with Bearer credentials", async () => {
+  const request = resolveProviderRequest({ provider: "soniox", apiKey: "test-key" });
+  assert.equal(request.endpoint, "https://api.soniox.com/v1/models");
+  assert.equal(request.headers.Authorization, "Bearer test-key");
+  assert.deepEqual(
+    await testProviderConnection(
+      { provider: "soniox", apiKey: "test-key", model: "stt-rt-v5" },
+      async () => ({
+        ok: true,
+        json: async () => ({ models: [{ id: "stt-rt-v5" }] }),
+      })
+    ),
+    { success: true }
+  );
+});
+
 test("builds provider tests without placing credentials in the URL", () => {
   const request = resolveProviderRequest({ provider: "openai", apiKey: "secret" });
   assert.equal(request.endpoint, "https://api.openai.com/v1/models");

@@ -220,6 +220,8 @@ function providerCredential(provider: string, store: ReturnType<typeof useSettin
       return { value: store.tinfoilApiKey, set: store.setTinfoilApiKey };
     case "corti":
       return { value: store.cortiApiKey, set: store.setCortiApiKey };
+    case "soniox":
+      return { value: store.sonioxApiKey, set: store.setSonioxApiKey };
     case "deepgram":
       return { value: store.deepgramApiKey, set: store.setDeepgramApiKey };
     case "assemblyai":

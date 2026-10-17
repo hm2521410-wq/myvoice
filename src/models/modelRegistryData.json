@@ -419,6 +419,20 @@
           "streaming": true
         }
       ]
+    },
+    {
+      "id": "soniox",
+      "name": "Soniox",
+      "baseUrl": "https://api.soniox.com/v1",
+      "models": [
+        {
+          "id": "stt-rt-v5",
+          "name": "Soniox v5",
+          "description": "Realtime transcription with Japanese and English language hints",
+          "descriptionKey": "models.descriptions.transcription.soniox_stt_rt_v5",
+          "streaming": true
+        }
+      ]
     }
   ],
   "cloudProviders": [

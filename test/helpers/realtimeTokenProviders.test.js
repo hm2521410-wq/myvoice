@@ -1,4 +1,21 @@
 const test = require("node:test");
+const { fetchRealtimeTokenForProvider } = require("../../src/helpers/realtimeTokenProviders");
+
+test("Soniox reads the main-process environment key, refuses managed mode, and classifies a missing key", async () => {
+  const deps = { environmentManager: { getSonioxKey: () => "soniox-test" } };
+  assert.equal(
+    await fetchRealtimeTokenForProvider("soniox-realtime", deps, { mode: "byok" }),
+    "soniox-test"
+  );
+  await assert.rejects(
+    fetchRealtimeTokenForProvider("soniox-realtime", deps, { mode: "openwhispr" }),
+    { code: "PROVIDER_BAD_REQUEST" }
+  );
+  deps.environmentManager.getSonioxKey = () => "";
+  await assert.rejects(fetchRealtimeTokenForProvider("soniox-realtime", deps, { mode: "byok" }), {
+    code: "API_KEY_MISSING",
+  });
+});
 const assert = require("node:assert/strict");
 
 const load = () => import("../../src/helpers/realtimeTokenProviders.js");

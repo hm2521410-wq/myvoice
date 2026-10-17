@@ -95,7 +95,7 @@ import {
   resolveStreamingStartFallback,
 } from "./transcriptionFallback";
 import { transcriptionFailureOutcome } from "./transcriptionFailureOutcome";
-import { IPC_ERROR_FIELDS, errorFromIpcResult } from "./ipcErrorFields";
+import { IPC_ERROR_FIELDS, errorFromIpcResult, ipcErrorFields } from "./ipcErrorFields";
 import {
   PROVIDER_ERROR_CODES,
   asProviderError,
@@ -424,6 +424,19 @@ const makeDictationRealtimeProvider = (id) => ({
 });
 
 const STREAMING_PROVIDERS = {
+  soniox: {
+    finalizeAcknowledged: true,
+    requireAcknowledgedFinal: true,
+    warmup: (opts) => window.electronAPI.sonioxStreamingWarmup(opts),
+    start: (opts) => window.electronAPI.sonioxStreamingStart(opts),
+    send: (buf) => window.electronAPI.sonioxStreamingSend(buf),
+    finalize: () => window.electronAPI.sonioxStreamingFinalize(),
+    stop: () => window.electronAPI.sonioxStreamingStop(),
+    onPartial: (cb) => window.electronAPI.onSonioxPartialTranscript(cb),
+    onFinal: (cb) => window.electronAPI.onSonioxFinalTranscript(cb),
+    onError: (cb) => window.electronAPI.onSonioxError(cb),
+    onSessionEnd: (cb) => window.electronAPI.onSonioxSessionEnd(cb),
+  },
   deepgram: {
     warmup: (opts) => window.electronAPI.deepgramStreamingWarmup(opts),
     start: (opts) => window.electronAPI.deepgramStreamingStart(opts),
@@ -4984,8 +4997,9 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       });
     }
     const err = new Error(res.error || "Failed to start streaming session");
-    err.code = res.code;
-    err.messageKey = res.messageKey;
+    for (const key of IPC_ERROR_FIELDS) {
+      if (res[key] !== undefined) err[key] = res[key];
+    }
     err.networkCode = res.networkCode;
     throw err;
   }
@@ -5181,7 +5195,8 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         }
         this.onError?.({
           title: "Streaming Error",
-          description: error,
+          ...(typeof error === "object" ? error : {}),
+          description: typeof error === "object" ? error.error : error,
         });
         if (this.isStreaming) {
           logger.warn("Connection lost during streaming, auto-stopping", {}, "streaming");
@@ -5354,8 +5369,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       }
 
       this.onError?.({
-        code: error.code,
-        messageKey: error.messageKey,
+        ...ipcErrorFields(error),
         title: errorTitle,
         description: errorDescription,
       });
@@ -5573,6 +5587,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     const provider = this.getStreamingProvider(providerName);
     let acknowledgedFinal = null;
     let finalAcknowledged = false;
+    let finalizationFailure = null;
     let orukeetFinal = null;
     // The worklet emits PCM followed by "flushed" on the same message port.
     // IPC sends and the finalize invoke preserve that order in the main process.
@@ -5670,6 +5685,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         this.streamingFinalText = result.text;
       }
       if (!result?.success) {
+        finalizationFailure = result;
         logger.warn("Streaming finalization failed", { error: result?.error }, "streaming");
       }
     } else if (provider.awaitsFinalTranscript) {
@@ -5687,6 +5703,21 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       return { success: false };
     });
     const tTerminate = performance.now();
+
+    if (provider.requireAcknowledgedFinal && (!finalAcknowledged || !stopResult?.success)) {
+      const error = errorFromIpcResult(finalizationFailure || stopResult);
+      this.cleanupStreamingListeners(sessionId);
+      this.onError?.({
+        ...ipcErrorFields(error),
+        title: "Streaming Error",
+        description: error.message,
+      });
+      delivery.resultHandled = this.saveFailedTranscription(error.message, error.code || null, {
+        durationSeconds,
+        analyticsOccurredAt: analyticsOccurredAt.toISOString(),
+      });
+      return false;
+    }
 
     finalText =
       (provider.preferStopTranscript && stopResult?.text) || this.streamingFinalText || "";

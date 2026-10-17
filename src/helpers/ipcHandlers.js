@@ -122,6 +122,7 @@ const HyprlandShortcutManager = require("./hyprlandShortcut");
 const AssemblyAiStreaming = require("./assemblyAiStreaming");
 const { i18nMain, changeLanguage } = require("./i18nMain");
 const DeepgramStreaming = require("./deepgramStreaming");
+const { registerSonioxDictationIpc } = require("./sonioxDictationIpc");
 const { GeminiLiveStreaming, GEMINI_LIVE_MODEL } = require("./geminiLiveStreaming");
 const CortiStreaming = require("./cortiStreaming");
 const OpenAIRealtimeStreaming = require("./openaiRealtimeStreaming");
@@ -11700,6 +11701,13 @@ class IPCHandlers {
         return { isConnected: false, sessionId: null };
       }
       return this.deepgramStreaming.getStatus();
+    });
+
+    registerSonioxDictationIpc({
+      ipcMain,
+      app,
+      getToken: fetchRealtimeToken,
+      logger: debugLogger,
     });
 
     let geminiStreamingStartInProgress = false;

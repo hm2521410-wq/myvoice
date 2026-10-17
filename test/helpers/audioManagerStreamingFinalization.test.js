@@ -76,6 +76,37 @@ function createFinalizingManager(AudioManager) {
   return { manager, states, getProviderStopCalls: () => providerStopCalls };
 }
 
+test("Soniox refuses incomplete finalization and retains the recording without pasting partial text", async (t) => {
+  const AudioManager = await loadManagerClass(t);
+  const { manager } = createFinalizingManager(AudioManager);
+  manager.streamingFinalText = "partial sentence";
+  manager.streamingPartialText = "unconfirmed tail";
+  manager.getStreamingProviderName = () => "soniox";
+  const failure = {
+    success: false,
+    error: "Soniox timed out",
+    code: "PROVIDER_TIMEOUT",
+    messageKey: "providerErrors.timeout",
+    messageParams: { provider: "Soniox" },
+  };
+  manager.getStreamingProvider = () => ({
+    finalizeAcknowledged: true,
+    requireAcknowledgedFinal: true,
+    finalize: async () => failure,
+    stop: async () => failure,
+  });
+  const saved = [];
+  const published = [];
+  const errors = [];
+  manager.saveFailedTranscription = async (...args) => saved.push(args);
+  manager.onTranscriptionComplete = (result) => published.push(result);
+  manager.onError = (error) => errors.push(error);
+  assert.equal(await manager.stopStreamingRecording(), false);
+  assert.equal(saved.length, 1);
+  assert.equal(errors[0].messageParams.provider, "Soniox");
+  assert.deepEqual(published, []);
+});
+
 test("streamed selection failures keep local error parameters and recovery details without publishing text", async (t) => {
   const AudioManager = await loadManagerClass(t, {
     "/config/prompts": "export const resolvePrompt = () => 'agent prompt';",

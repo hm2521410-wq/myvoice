@@ -2740,7 +2740,8 @@
         "deepgram_nova_3": "Deepgram's most accurate realtime model",
         "assemblyai_universal_streaming_english": "Immutable realtime transcripts, English",
         "assemblyai_universal_streaming_multilingual": "Immutable realtime transcripts, multilingual",
-        "assemblyai_universal_3_5_pro": "Highest accuracy realtime, 18 languages"
+        "assemblyai_universal_3_5_pro": "Highest accuracy realtime, 18 languages",
+        "soniox_stt_rt_v5": "Realtime transcription with Japanese and English language hints"
       },
       "cloud": {
         "openai_gpt_5_2": "Strong reasoning model",

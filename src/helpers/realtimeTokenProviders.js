@@ -12,6 +12,14 @@ const dual = (streams, factory) =>
 const duplicate = (streams, value) => (streams === 2 ? [value, value] : value);
 
 const REALTIME_TOKEN_PROVIDERS = {
+  "soniox-realtime": async ({ environmentManager }, options) => {
+    const { providerError, PROVIDER_ERROR_CODES } = require("./providerHttpErrors");
+    const ctx = { provider: "Soniox", surface: "transcription" };
+    if (options.mode !== "byok") throw providerError(PROVIDER_ERROR_CODES.BAD_REQUEST, ctx);
+    const apiKey = environmentManager.getSonioxKey();
+    if (!apiKey) throw providerError(PROVIDER_ERROR_CODES.KEY_MISSING, ctx);
+    return apiKey;
+  },
   "assemblyai-realtime": async (
     { environmentManager, proxyFetch, postServerToken },
     options,

@@ -63,6 +63,17 @@ test("openrouter is a first-class secret", () => {
   assert.equal(env.getOpenrouterKey(), "sk-or-abc");
 });
 
+test("Soniox works from the inherited Windows environment without a saved Settings key", () => {
+  const previous = process.env.SONIOX_API_KEY;
+  try {
+    process.env.SONIOX_API_KEY = "soniox-environment-test";
+    assert.equal(new EnvironmentManager().getSonioxKey(), "soniox-environment-test");
+  } finally {
+    if (previous === undefined) delete process.env.SONIOX_API_KEY;
+    else process.env.SONIOX_API_KEY = previous;
+  }
+});
+
 // The accessor names come verbatim from the manifest rather than from `base`,
 // and realtimeTokenProviders.js / stt-canary.mjs call these exact spellings —
 // a base-derived rename would give getAssemblyaiKey and break them silently.

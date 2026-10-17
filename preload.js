@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 // inlined here; keep them in sync with the BYOK_API_KEYS manifest in
 // src/config/secretKeys.js (the main process derives its plumbing from that).
 const BYOK_KEY_BRIDGES = [
+  { base: "soniox", get: "getSonioxKey", save: "saveSonioxKey" },
   { base: "openai", get: "getOpenAIKey", save: "saveOpenAIKey" },
   { base: "anthropic", get: "getAnthropicKey", save: "saveAnthropicKey" },
   { base: "gemini", get: "getGeminiKey", save: "saveGeminiKey" },
@@ -977,6 +978,22 @@ contextBridge.exposeInMainWorld("electronAPI", {
   ),
 
   // Dictation realtime streaming
+  sonioxStreamingWarmup: (options) => ipcRenderer.invoke("soniox-streaming-warmup", options),
+  sonioxStreamingStart: (options) => ipcRenderer.invoke("soniox-streaming-start", options),
+  sonioxStreamingSend: (buffer) => ipcRenderer.send("soniox-streaming-send", buffer),
+  sonioxStreamingFinalize: () => ipcRenderer.invoke("soniox-streaming-finalize"),
+  sonioxStreamingStop: () => ipcRenderer.invoke("soniox-streaming-stop"),
+  onSonioxPartialTranscript: registerListener(
+    "soniox-partial-transcript",
+    (cb) => (_event, text) => cb(text)
+  ),
+  onSonioxFinalTranscript: registerListener(
+    "soniox-final-transcript",
+    (cb) => (_event, text) => cb(text)
+  ),
+  onSonioxError: registerListener("soniox-error", (cb) => (_event, error) => cb(error)),
+  onSonioxSessionEnd: registerListener("soniox-session-end", (cb) => (_event, data) => cb(data)),
+
   dictationRealtimeWarmup: (options) => ipcRenderer.invoke("dictation-realtime-warmup", options),
   dictationRealtimeStart: (options) => ipcRenderer.invoke("dictation-realtime-start", options),
   dictationRealtimeSend: (buffer) => ipcRenderer.send("dictation-realtime-send", buffer),
