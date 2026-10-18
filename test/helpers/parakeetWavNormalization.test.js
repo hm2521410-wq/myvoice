@@ -103,6 +103,9 @@ test("transcribes audible mono 16 kHz WAV input", async (t) => {
 
     let receivedSamples;
     const manager = new ParakeetServerManager();
+    // A mocked Electron home alone does not override Windows USERPROFILE;
+    // production cache migration would move these zero-byte fixtures there.
+    manager.getModelsDir = () => path.dirname(modelDir);
     manager.wsServer = {
       start: async () => {},
       transcribe: async (samples) => {

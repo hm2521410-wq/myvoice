@@ -39,7 +39,11 @@ function loadModelManager() {
   };
   try {
     require("../../src/helpers/modelDirUtils.js");
-    return require("../../src/helpers/modelManagerBridge.js").default;
+    const manager = require("../../src/helpers/modelManagerBridge.js").default;
+    // Windows USERPROFILE and cache overrides outrank app.getPath("home").
+    // Bypass migration so a test fixture can never reach the real model cache.
+    manager.getModelsDir = () => path.join(electronHome, ".cache", "openwhispr", "models");
+    return manager;
   } finally {
     Module._load = originalLoad;
   }
@@ -97,6 +101,7 @@ async function setup(
   const modelManager = loadModelManager();
   const model = modelRegistryData.localProviders[0].models[0];
   modelManager.ensureInitialized();
+  assert.ok(modelManager.modelsDir.startsWith(home + path.sep));
   await fs.mkdir(modelManager.modelsDir, { recursive: true });
 
   // A valid GGUF header, padded past the minimum-size check.

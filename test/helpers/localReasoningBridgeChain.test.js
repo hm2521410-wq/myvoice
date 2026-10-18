@@ -47,6 +47,9 @@ function loadChain() {
     require("../../src/helpers/modelDirUtils.js");
     const bridge = require("../../src/services/localReasoningBridge.js").default;
     const modelManager = require("../../src/helpers/modelManagerBridge.js").default;
+    // A stubbed Electron home must not migrate fixtures to the real Windows
+    // USERPROFILE cache (which takes precedence in modelDirUtils).
+    modelManager.getModelsDir = () => path.join(electronHome, ".cache", "openwhispr", "models");
     return { bridge, modelManager };
   } finally {
     Module._load = originalLoad;
@@ -88,6 +91,7 @@ async function setupChain(t, respond) {
   const { bridge, modelManager } = loadChain();
   const model = modelRegistryData.localProviders[0].models[0];
   modelManager.ensureInitialized();
+  assert.ok(modelManager.modelsDir.startsWith(home + path.sep));
   await fs.mkdir(modelManager.modelsDir, { recursive: true });
   await fs.writeFile(path.join(modelManager.modelsDir, model.fileName), MODEL_FILE);
   modelManager._systemMemoryBytes = () => ROOMY_MACHINE_BYTES;
