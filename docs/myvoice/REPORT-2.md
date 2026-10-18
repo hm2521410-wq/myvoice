@@ -333,3 +333,40 @@ Official references verified during this session:
 
 The OpenAI Docs skill was used for the comparison API verification. No external
 messages were sent, and nothing was pushed.
+
+## Item 12 — Tests must never open the real browser
+
+- `openExternalUrl` now returns without launching anything whenever
+  `NODE_TEST_CONTEXT` is present, before either the Windows `explorer.exe` path
+  or Electron's `shell.openExternal`. It logs a fixed message without the URL
+  (OAuth URLs can contain secrets). The regression test checks both launch
+  mechanisms across Windows/macOS/Linux and HTTPS, query-string and app URLs.
+  Existing production-routing tests remove the context only after both launch
+  mechanisms have been mocked, and restore it after each test.
+- Replaced Electron-only stubs with opener stubs in `oauthLoopbackFlow.test.js`,
+  `connectors/connectorManager.test.js` and the additionally discovered
+  `connectors/linearRelay.test.js`. These still exercise real loopback callbacks
+  and verify the intended authorize URLs without invoking a desktop launcher.
+- Side-effect audit: `gemmaMtpDrafter.test.js` could write/delete model fixtures
+  in the real Windows cache because `USERPROFILE` overrides its mocked Electron
+  home. Its model directory is now pinned to the temporary home; a regression
+  test supplies conflicting host-cache/profile overrides. The earlier model
+  tests listed under Housekeeping and `modelManagerBridgeDownloadStatus` already
+  pin their directories. Email app/clipboard operations (`emailConnector`),
+  Accessibility settings (`ipcPasteOutcome`), window links and clipboard command
+  tests use stubs. yt-dlp cache tests and Linux autostart/Hyprland config tests
+  already use temporary directories. Remaining intentional real effects include
+  loopback HTTP/WebSocket listeners, FFmpeg/archive subprocesses with temporary
+  files, bare-Node import checks, and temporary fake sidecars on POSIX (skipped
+  on Windows); these do not launch the user's browser or apps.
+- Verification order: guard first, focused guard **1 passed**, then the two
+  previously offending files plus opener tests **127 passed**, then the full
+  suite. Final focused coverage including Linear relay and cache isolation:
+  **141 passed, 0 failed**. Full `npm test`: **8,186 tests; 7,664 passed,
+  63 failed, 458 skipped, 1 todo, 0 cancelled**, exit 1, **297.058 seconds**.
+  Its **21 failing files exactly match the baseline table above**: no new or
+  resolved failing files. The full log includes the new guard/cache regression
+  tests and the passing Linear relay callback. Lint, typecheck and i18n checks
+  pass (the same six existing lint warnings); changed test files also pass
+  ESLint. Logs and the file comparison are local-only in
+  `%TEMP%/myvoice-item12/`. No push was performed.

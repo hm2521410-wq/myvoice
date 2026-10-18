@@ -28,6 +28,12 @@ const EXPLORER_BREAKING_CHARS = /[?#=,]/;
 
 async function openExternalUrl(url) {
   const { protocol, href } = new URL(url);
+  // node --test sets this in test workers (and their child processes). Block
+  // both explorer.exe and Electron's opener, even when a caller forgot a stub.
+  if (process.env.NODE_TEST_CONTEXT !== undefined) {
+    console.info("Blocked external URL launch under node --test");
+    return;
+  }
   if (
     process.platform === "win32" &&
     (protocol === "http:" || protocol === "https:") &&

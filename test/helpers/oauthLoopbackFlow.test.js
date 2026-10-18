@@ -7,11 +7,11 @@ const Module = require("node:module");
 const loopbackModulePath = require.resolve("../../src/helpers/oauthLoopbackFlow.js");
 const originalLoad = Module._load;
 
-function loadLoopback() {
+function loadLoopback(openedUrls) {
   delete require.cache[loopbackModulePath];
-  Module._load = function loadWithElectronMock(request, parent, isMain) {
-    if (request === "electron") {
-      return { shell: { openExternal() {} } };
+  Module._load = function loadWithOpenerMock(request, parent, isMain) {
+    if (request === "./externalUrlOpener" && parent.filename === loopbackModulePath) {
+      return { openExternalUrl: async (url) => openedUrls.push(url) };
     }
     return originalLoad.call(this, request, parent, isMain);
   };
@@ -23,7 +23,8 @@ function loadLoopback() {
 }
 
 function startFlow(handleCallback = async () => ({ ok: true }), options = {}) {
-  const { runOAuthLoopbackFlow } = loadLoopback();
+  const openedUrls = [];
+  const { runOAuthLoopbackFlow } = loadLoopback(openedUrls);
   let redirectUri;
   let state;
   let authUrlCalls = 0;
@@ -49,6 +50,7 @@ function startFlow(handleCallback = async () => ({ ok: true }), options = {}) {
     return {
       flow,
       server,
+      openedUrls,
       getRedirectUri: () => redirectUri,
       getState: () => state,
       getAuthUrlCalls: () => authUrlCalls,
@@ -473,10 +475,12 @@ test("a busy fixed port falls through to the next with one browser launch; all b
     await getLocal(`http://127.0.0.1:${free}/?code=c2&state=${started.getState()}`);
     assert.deepEqual(await started.flow, { code: "c2" });
     assert.equal(started.getAuthUrlCalls(), 1, "exactly one browser launch");
+    assert.deepEqual(started.openedUrls, ["https://example.test/auth"]);
 
     const allBusy = startFlow(async () => ({}), { ports: [busy] });
     await assert.rejects(allBusy.flow, (error) => error.code === "ports_busy");
     assert.equal(allBusy.getAuthUrlCalls(), 0);
+    assert.deepEqual(allBusy.openedUrls, []);
   } finally {
     blocker.close();
   }
@@ -586,6 +590,7 @@ test("a flow whose signal is already aborted never opens the browser", async () 
   await assert.rejects(started.flow, (error) => error.code === "oauth_cancelled");
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(started.getAuthUrlCalls(), 0);
+  assert.deepEqual(started.openedUrls, []);
 });
 
 test("an abort after the provider answered lets the exchange finish", async () => {

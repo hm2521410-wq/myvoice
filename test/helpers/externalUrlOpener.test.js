@@ -9,6 +9,7 @@ const openerModulePath = require.resolve("../../src/helpers/externalUrlOpener");
 const originalLoad = Module._load;
 const originalPlatform = process.platform;
 const originalSystemRoot = process.env.SystemRoot;
+const originalTestContext = process.env.NODE_TEST_CONTEXT;
 
 function setPlatform(platform) {
   Object.defineProperty(process, "platform", { value: platform, configurable: true });
@@ -30,7 +31,7 @@ function makeChild() {
 
 // Returns the helper plus the spawn and shell.openExternal calls it made.
 // spawnOutcome picks which child-process event the mock spawn fires.
-function loadOpener({ spawnOutcome = "spawn" } = {}) {
+function loadOpener({ spawnOutcome = "spawn", testContext } = {}) {
   delete require.cache[openerModulePath];
 
   const spawnCalls = [];
@@ -67,6 +68,9 @@ function loadOpener({ spawnOutcome = "spawn" } = {}) {
 
   try {
     const { openExternalUrl } = require(openerModulePath);
+    // Only exercise production routing after BOTH launch mechanisms are mocked.
+    if (testContext === undefined) delete process.env.NODE_TEST_CONTEXT;
+    else process.env.NODE_TEST_CONTEXT = testContext;
     return { openExternalUrl, spawnCalls, openExternalCalls };
   } finally {
     Module._load = originalLoad;
@@ -77,6 +81,35 @@ afterEach(() => {
   Module._load = originalLoad;
   setPlatform(originalPlatform);
   setSystemRoot(originalSystemRoot);
+  if (originalTestContext === undefined) delete process.env.NODE_TEST_CONTEXT;
+  else process.env.NODE_TEST_CONTEXT = originalTestContext;
+  delete require.cache[openerModulePath];
+});
+
+test("node --test guard blocks every launch mechanism and logs instead", async (t) => {
+  assert.ok(originalTestContext, "exercise the real node --test context");
+  const { openExternalUrl, spawnCalls, openExternalCalls } = loadOpener({
+    testContext: originalTestContext,
+  });
+  const log = t.mock.method(console, "info", () => {});
+
+  for (const platform of ["win32", "darwin", "linux"]) {
+    setPlatform(platform);
+    for (const url of [
+      "https://example.test/auth",
+      "https://example.test/auth?state=secret",
+      "mailto:someone@example.test",
+      "openwhispr://auth",
+    ]) {
+      await openExternalUrl(url);
+    }
+  }
+
+  assert.deepEqual(spawnCalls, []);
+  assert.deepEqual(openExternalCalls, []);
+  assert.equal(log.mock.callCount(), 12);
+  assert.ok(log.mock.calls.every(({ arguments: args }) => /node --test/.test(args[0])));
+  assert.ok(log.mock.calls.every(({ arguments: args }) => !args.join(" ").includes("secret")));
 });
 
 test("win32 https URLs launch through explorer.exe, outside our process tree", async () => {

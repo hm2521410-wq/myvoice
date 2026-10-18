@@ -33,11 +33,12 @@ function loadModelManager() {
 
   try {
     // modelManagerBridge requires modelDirUtils lazily (inside getModelsDir),
-    // after this mock is uninstalled — load it now so its electron binding is
-    // the stub and modelsDir resolves inside the per-test temp home instead of
-    // the real ~/.cache/openwhispr (where deleteModel would touch real files).
+    // after this mock is uninstalled. Windows USERPROFILE and cache overrides
+    // outrank the mocked Electron home, so also pin this manager's directory.
     require("../../src/helpers/modelDirUtils.js");
-    return require("../../src/helpers/modelManagerBridge.js").default;
+    const modelManager = require("../../src/helpers/modelManagerBridge.js").default;
+    modelManager.getModelsDir = () => path.join(electronHome, ".cache", "openwhispr", "models");
+    return modelManager;
   } finally {
     Module._load = originalLoad;
   }
@@ -55,6 +56,27 @@ async function withHome(prefix, fn) {
 
 const OVER_MIN = Buffer.alloc(1_000_001, 1); // > MIN_FILE_SIZE (1MB)
 const UNDER_MIN = Buffer.alloc(500, 1);
+
+test("model fixtures stay in the temporary home despite host cache overrides", async (t) => {
+  const envKeys = ["OPENWHISPR_CACHE_ROOT", "USERPROFILE"];
+  const saved = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of envKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+
+  await withHome("openwhispr-draft-isolation-", async (home) => {
+    const hostCache = path.join(home, "host-cache");
+    process.env.OPENWHISPR_CACHE_ROOT = hostCache;
+    process.env.USERPROFILE = path.join(home, "host-profile");
+    const mm = loadModelManager();
+    await mm.ensureModelsDirExists();
+    assert.equal(mm.modelsDir, path.join(home, ".cache", "openwhispr", "models"));
+    await assert.rejects(fs.access(hostCache), { code: "ENOENT" });
+  });
+});
 
 test("modelHasDrafter is true only for entries declaring a drafter", () => {
   const mm = loadModelManager();

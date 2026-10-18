@@ -13,21 +13,19 @@ const {
 const RELAY = "https://openwhispr.com/auth/linear/callback";
 const silentLogger = { info() {}, warn() {}, error() {} };
 
-// The real loopback flow, with Electron's shell replaced so opening the
-// browser only records the authorize URL.
+// The real loopback flow, with both platform launch paths replaced at the opener.
 function loadLoopback(opened) {
-  const paths = [
-    "../../../src/helpers/oauthLoopbackFlow.js",
-    "../../../src/helpers/externalUrlOpener.js",
-  ].map((file) => require.resolve(file));
-  for (const path of paths) delete require.cache[path];
+  const loopbackModulePath = require.resolve("../../../src/helpers/oauthLoopbackFlow.js");
+  delete require.cache[loopbackModulePath];
   const originalLoad = Module._load;
-  Module._load = function loadWithElectronMock(request, parent, isMain) {
-    if (request === "electron") return { shell: { openExternal: async (url) => opened.push(url) } };
+  Module._load = function loadWithOpenerMock(request, parent, isMain) {
+    if (request === "./externalUrlOpener" && parent.filename === loopbackModulePath) {
+      return { openExternalUrl: async (url) => opened.push(url) };
+    }
     return originalLoad.call(this, request, parent, isMain);
   };
   try {
-    return require(paths[0]);
+    return require(loopbackModulePath);
   } finally {
     Module._load = originalLoad;
   }
