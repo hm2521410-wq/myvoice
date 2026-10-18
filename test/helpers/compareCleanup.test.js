@@ -30,6 +30,7 @@ test("comparison defaults stay outside the repository and model lists are valida
   const options = parseArgs([]);
   assert.match(options.input, /myvoice[\\/]eval[\\/]inputs.json$/);
   assert.match(options.output, /myvoice[\\/]eval[\\/]comparison.md$/);
+  assert.deepEqual(options.openai, ["gpt-5.6-luna"]);
   assert.deepEqual(parseArgs(["--openai-models", "gpt-5-mini,gpt-5-nano,gpt-5-mini"]).openai, [
     "gpt-5-mini",
     "gpt-5-nano",
@@ -50,6 +51,28 @@ test("comparison skips missing keys without making requests", async () => {
   assert.equal(result.failed, 0);
   assert.match(result.markdown, /openai: skipped/);
   assert.match(result.markdown, /gemini: skipped/);
+});
+
+test("comparison default uses the app effort and retries a 400 without it once", async () => {
+  const { compareCleanup } = await load();
+  const bodies = [];
+  const result = await compareCleanup({
+    inputs: ["synthetic"],
+    env: { OPENAI_API_KEY: "mock" },
+    gemini: [],
+    fetchImpl: async (_url, options) => {
+      bodies.push(JSON.parse(options.body));
+      return bodies.length === 1
+        ? new Response("effort rejected", { status: 400 })
+        : new Response(
+            JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: "done" } }] })
+          );
+    },
+  });
+  assert.equal(result.passed, 1);
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[0].reasoning_effort, "none");
+  assert.equal(bodies[1].reasoning_effort, undefined);
 });
 
 test("comparison sends the current Japanese prompt, guarded dictionary and fenced input to each model", async () => {

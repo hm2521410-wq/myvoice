@@ -1,5 +1,43 @@
 # myvoice implementation report 2
 
+## Phase 3 (2026-10-18)
+
+Work items 13–15 only; item 16 belongs to Claude. No installer build, installation,
+push, real-profile dictionary import or user-environment modification was performed.
+Phase 3 logs and private comparison output are under `%TEMP%/myvoice-phase3/`.
+
+### 13. OpenAI cleanup default and effort
+
+- Default chain remains `openai,gemini,gemini-lite`; OpenAI now uses the existing
+  registry model `gpt-5.6-luna`. The family constraint sends `none` for cleanup on
+  both Responses (`reasoning.effort`) and Chat Completions (`reasoning_effort`).
+  A 400 retries once without that field, with a debug log containing no key/body.
+  The standalone comparison script shares the effort constant and bounded retry.
+- A one-time profile migration changes an OpenAI cleanup selection of exactly
+  `gpt-5-mini`; other selections stay. Regression tests cover migration, both
+  transports, the retry limit and comparison request shape.
+- Live comparison of the existing 12 private inputs: **24 passed / 0 failed**.
+  OpenAI median **1,134.5 ms**, range **811–2,146 ms**; Gemini Flash median
+  **1,633.5 ms**, range **1,293–1,931 ms**. Keys came from process/user environment;
+  only lengths were logged (Soniox 147, OpenAI 164, Gemini 53).
+- A child-process-only deliberately invalid OpenAI key produced
+  `PROVIDER_AUTH_FAILED`; the real failover helper called OpenAI → Gemini, then
+  Gemini on the second invocation, with **one notification callback**. Both Gemini
+  calls returned live output. This harness used the comparison transport and real
+  breaker; it did not observe the Electron toast or Windows notification visually.
+- `npm run typecheck`, `npm run lint`, `npm run i18n:check`: PASS. Lint has the
+  existing warnings only. `git diff --check`: PASS.
+- **Execution limitation:** this session's restricted Windows process environment
+  rejects Node child processes using pipes (`spawn EPERM`), including Node's test
+  workers and esbuild. The exact `npm test` completed with **0 passed / 821 failed
+  test-file wrappers**, before assertions ran. These are infrastructure failures,
+  not a comparable replacement for the prior **8,184 tests / 7,662 passed / 63
+  failed / 458 skipped / 1 todo**, whose failures occupied 21 files. An in-process
+  run of the plain-JS cleanup/comparison suites passed **19 / 20**; the remaining
+  CLI subprocess test hit the same EPERM. Removing tsx for renderer tests does not
+  reproduce the supported runner, so those results are not claimed as verification.
+  The normal full suite must be repeated in an unrestricted session.
+
 Date: 2026-10-18. Windows 11, Node v24.15.0, Electron 41.10.7.
 Branch: `myvoice/main`. Resumed after `a59fbc659` with the interrupted item 6 changes
 still in the working tree. No push was performed. Keys, personal dictionaries,

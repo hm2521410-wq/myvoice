@@ -15,7 +15,7 @@ const chain = cleanupChain(settings);
 const error = (code) => providerError(code, { provider: "test", surface: "llm" });
 
 test("cleanup defaults, saved primary model and editable order", () => {
-  assert.equal(cleanupChain({})[0].model, "gpt-5-mini");
+  assert.equal(cleanupChain({})[0].model, "gpt-5.6-luna");
   assert.deepEqual(
     chain.map((c) => c.provider),
     ["openai", "gemini", "gemini"]

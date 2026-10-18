@@ -1,7 +1,7 @@
 import { PROVIDER_ERROR_CODES as C, asProviderError, providerError } from "./providerHttpErrors.js";
 
 export const CLEANUP_MODELS = Object.freeze({
-  openai: "gpt-5-mini",
+  openai: "gpt-5.6-luna",
   gemini: "gemini-3.8-flash",
   "gemini-lite": "gemini-3.5-flash-lite",
 });

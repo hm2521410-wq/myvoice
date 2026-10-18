@@ -91,7 +91,7 @@ test("explicit model click commits the (provider, model) pair atomically", async
   state().switchReasoningProvider("dictationCleanup", "anthropic", "claude-sonnet-4-6");
   state().setCleanupModel("claude-opus-4-6");
   state().switchReasoningProvider("dictationCleanup", "openai", "gpt-5.2");
-  assert.equal(state().cleanupModel, "gpt-5-mini", "switch-and-return restores openai's model");
+  assert.equal(state().cleanupModel, "gpt-5.6-luna", "switch-and-return restores migrated model");
 
   // Explicit click on claude-haiku-4-5 under the browsed anthropic tab:
   // the clicked pair commits, not the remembered claude-opus-4-6.

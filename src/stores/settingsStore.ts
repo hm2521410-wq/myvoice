@@ -875,6 +875,17 @@ function migrateRetiredCloudModels() {
 
 migrateRetiredCloudModels();
 
+// Only the former OpenAI cleanup default migrates; all other explicit choices stay.
+if (isBrowser && localStorage.getItem("_myvoiceLunaCleanupMigrated") !== "1") {
+  if (
+    localStorage.getItem("cleanupProvider") === "openai" &&
+    localStorage.getItem("cleanupModel") === "gpt-5-mini"
+  ) {
+    localStorage.setItem("cleanupModel", "gpt-5.6-luna");
+  }
+  localStorage.setItem("_myvoiceLunaCleanupMigrated", "1");
+}
+
 export interface SettingsState
   extends
     TranscriptionSettings,

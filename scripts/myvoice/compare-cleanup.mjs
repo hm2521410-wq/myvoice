@@ -12,6 +12,10 @@ import prompts from "../../src/locales/ja/prompts.json" with { type: "json" };
 import { dictionaryTerms } from "../../src/helpers/dictionaryGuards.js";
 import { providerHttpError, asProviderError } from "../../src/helpers/providerHttpErrors.js";
 import { CLEANUP_MODELS } from "../../src/helpers/cleanupFailover.js";
+import {
+  OPENAI_CLEANUP_EFFORT,
+  fetchCleanupEffortFallback,
+} from "../../src/helpers/cleanupOpenai.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const evalDir = path.resolve(root, "../eval");
@@ -114,6 +118,7 @@ async function requestCleanup(provider, model, text, systemPrompt, key, fetchImp
           [modelInfo.tokenParam || "max_tokens"]:
             modelInfo.supportsTemperature === false ? 25000 : 4096,
           ...(modelInfo.supportsTemperature === false ? {} : { temperature: 0 }),
+          ...(model === "gpt-5.6-luna" ? { reasoning_effort: OPENAI_CLEANUP_EFFORT } : {}),
         }
       : {
           systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -127,15 +132,21 @@ async function requestCleanup(provider, model, text, systemPrompt, key, fetchImp
               : {}),
           },
         };
-    const response = await fetchImpl(url, {
-      method: "POST",
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        "Content-Type": "application/json",
-        ...(openai ? { Authorization: `Bearer ${key}` } : { "x-goog-api-key": key }),
-      },
-      body: JSON.stringify(body),
-    });
+    const signal = AbortSignal.timeout(timeoutMs);
+    const response = await fetchCleanupEffortFallback(
+      () =>
+        fetchImpl(url, {
+          method: "POST",
+          signal,
+          headers: {
+            "Content-Type": "application/json",
+            ...(openai ? { Authorization: `Bearer ${key}` } : { "x-goog-api-key": key }),
+          },
+          body: JSON.stringify(body),
+        }),
+      body,
+      (details) => console.debug("Cleanup effort rejected; retrying without it", details)
+    );
     if (!response.ok)
       throw providerHttpError({ ...context, status: response.status, body: await response.text() });
     const data = await response.json();

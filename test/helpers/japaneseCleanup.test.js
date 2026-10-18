@@ -29,7 +29,7 @@ test("Japanese cleanup ships the supplied prompt verbatim and keeps transcript/d
 test("cleanup suggestions use existing registry models, follow key availability and respect provider policy", async () => {
   const { suggestCleanupModel } = await import("../../src/models/cleanupModelSuggestion.ts");
   assert.equal(suggestCleanupModel({}), null);
-  assert.equal(suggestCleanupModel({ openaiApiKey: "key" }).model, "gpt-5-mini");
+  assert.equal(suggestCleanupModel({ openaiApiKey: "key" }).model, "gpt-5.6-luna");
   assert.equal(suggestCleanupModel({ geminiApiKey: "key" }).model, "gemini-3.8-flash");
   assert.equal(
     suggestCleanupModel({ openaiApiKey: "key", geminiApiKey: "key" }).provider,

@@ -8,8 +8,10 @@
  * Kept free of runtime imports so the table stays unit-testable on its own,
  * like thinkingSuppressionDialects.
  */
+import { OPENAI_CLEANUP_EFFORT } from "../../helpers/cleanupOpenai.js";
+
 export interface ModelFamilyConstraints {
-  family: "gpt-oss" | "qwen" | "magistral" | "glm-5.3";
+  family: "gpt-oss" | "qwen" | "magistral" | "glm-5.3" | "gpt-5.6-luna";
   reasoningEffort?: {
     /** Value that best approximates "thinking off" for reasoning_effort. */
     suppressValue: string;
@@ -32,6 +34,11 @@ export interface ModelFamilyConstraints {
 }
 
 const FAMILIES: Array<ModelFamilyConstraints & { match: RegExp }> = [
+  {
+    family: "gpt-5.6-luna",
+    match: /^gpt-5\.6-luna(?:$|-)/,
+    reasoningEffort: { suppressValue: OPENAI_CLEANUP_EFFORT, cleanupValue: OPENAI_CLEANUP_EFFORT },
+  },
   {
     family: "gpt-oss",
     match: /gpt-oss/,
