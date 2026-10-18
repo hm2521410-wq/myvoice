@@ -50,8 +50,9 @@ export function breakerDelay(code) {
 export class CleanupFailover {
   constructor({
     now = Date.now,
-    schedule = setTimeout,
-    cancel = clearTimeout,
+    // Wrapped: browser timers throw "Illegal invocation" when called as this.schedule().
+    schedule = (fn, ms) => setTimeout(fn, ms),
+    cancel = (id) => clearTimeout(id),
     budgetMs = 8_000,
   } = {}) {
     Object.assign(this, { now, schedule, cancel, budgetMs });

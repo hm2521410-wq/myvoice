@@ -146,3 +146,22 @@ test("shared 8-second deadline aborts the request and never dispatches a late fa
   assert.equal(calls, 1);
   assert.equal(cancelled, true);
 });
+
+test("default timers are called unbound, as browser timers require", async () => {
+  const { setTimeout: realSet, clearTimeout: realClear } = globalThis;
+  // Browsers throw "Illegal invocation" when a timer runs with another `this`.
+  const guard = (real) =>
+    function (...args) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return real(...args);
+    };
+  globalThis.setTimeout = guard(realSet);
+  globalThis.clearTimeout = guard(realClear);
+  try {
+    const service = new CleanupFailover();
+    assert.equal(await service.run("raw", chain, async () => "clean"), "clean");
+  } finally {
+    globalThis.setTimeout = realSet;
+    globalThis.clearTimeout = realClear;
+  }
+});
