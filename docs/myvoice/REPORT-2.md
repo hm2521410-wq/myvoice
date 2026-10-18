@@ -606,3 +606,24 @@ After Claude finishes installation and the production-profile checks:
 These are the intended screens/actions verified by source and route tests, not
 observed packaged UI. Claude must update this report if the installed build needs
 any additional action, model download or OS permission from HM.
+
+### 16. Packaged build and install (Claude, 2026-10-18 14:40–14:55)
+
+- Imported Codex's three commits from the bundle (`1985c44`, `21349ee`, `40bd16f`); the working
+  tree matched the bundle tip exactly.
+- Full checks outside the sandbox: `npm run lint` PASS, `npm run typecheck` PASS,
+  `npm run i18n:check` PASS, `npm test` **8,195 tests / 7,673 passed / 63 failed / 458 skipped /
+  1 todo** — the same 63 failures as before Phase 3; the 9 new tests pass.
+- No official OpenWhispr was installed. Built `dist/OpenWhispr Setup 1.10.3.exe` (unsigned x64
+  NSIS, `electron-builder.unsigned-win.json`), installed silently per user to
+  `%LOCALAPPDATA%\Programs\OpenWhispr\OpenWhispr.exe`.
+- Set user env `MYVOICE_INITIAL_DICTIONARY` before the first launch. First launch
+  (`--log-level=debug`): production profile `%APPDATA%\open-whispr`, log
+  `Initial dictionary imported { count: 403 }`, marker `{"imported":true,"count":403}`,
+  RTX 3070 detected, hotkey listener `Control+Super`, the three API keys migrated to encrypted
+  storage, no updater activity, no uncaught exceptions. One expected error line:
+  `stt-config fetch error: OpenWhispr API URL not configured` (cloud config probe; no account).
+- Copied the CUDA pack (`bin/whisper-cuda`, 8 files, 958 MB) from the development profile to the
+  production profile; the shared GGML turbo model is already in `~/.cache/openwhispr`.
+- Not verified: Soniox/cleanup selections in the packaged UI, a real dictation, CUDA inference in
+  the packaged app, visible notifications, Aqua Voice coexistence. These need HM at the microphone.
