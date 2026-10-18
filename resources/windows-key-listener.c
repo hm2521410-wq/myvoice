@@ -31,6 +31,16 @@ static BOOL g_shiftDown = FALSE;
 static BOOL g_leftWinDown = FALSE;
 static BOOL g_rightWinDown = FALSE;
 
+// A lone Alt or Win tap opens the app menu (Office KeyTips) or Start on release,
+// taking focus from the text field we are about to paste into. While the hotkey's
+// Alt/Win is held we send an unassigned key, so the release is no longer a lone tap
+// (AutoHotkey's "menu mask key").
+#define MENU_MASK_VK 0xE8
+#define OWN_INPUT_TAG ((ULONG_PTR)0x4D564F43)
+#define WM_SEND_MENU_MASK (WM_APP + 1)
+static BOOL g_masksMenu = FALSE;
+static DWORD g_mainThreadId = 0;
+
 static BOOL IsCtrlVk(DWORD vkCode) {
     return vkCode == VK_CONTROL || vkCode == VK_LCONTROL || vkCode == VK_RCONTROL;
 }
@@ -95,6 +105,25 @@ static void SyncModifierState(DWORD currentVkCode) {
         g_leftWinDown = (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0;
     if (currentVkCode != VK_RWIN)
         g_rightWinDown = (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
+}
+
+static void SendMenuMask(void) {
+    INPUT inputs[2] = {0};
+    inputs[0].type = INPUT_KEYBOARD;
+    inputs[0].ki.wVk = MENU_MASK_VK;
+    inputs[0].ki.dwExtraInfo = OWN_INPUT_TAG;
+    inputs[1] = inputs[0];
+    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, inputs, sizeof(INPUT));
+}
+
+static void EmitKeyDown(void) {
+    g_isKeyDown = TRUE;
+    printf("KEY_DOWN\n");
+    fflush(stdout);
+    // Input sent from inside the hook would land after the current key event,
+    // so the message loop sends it once the hotkey's key-down has gone through.
+    if (g_masksMenu) PostThreadMessage(g_mainThreadId, WM_SEND_MENU_MASK, 0, 0);
 }
 
 static BOOL AreRequiredModifiersPressed(void) {
@@ -189,7 +218,7 @@ DWORD ParseKeyCode(const char* keyName) {
 }
 
 LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION) {
+    if (nCode == HC_ACTION && ((KBDLLHOOKSTRUCT*)lParam)->dwExtraInfo != OWN_INPUT_TAG) {
         KBDLLHOOKSTRUCT* kbd = (KBDLLHOOKSTRUCT*)lParam;
         BOOL isKeyDown = (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN);
         BOOL isKeyUp = (wParam == WM_KEYUP || wParam == WM_SYSKEYUP);
@@ -221,9 +250,7 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
         if (g_useModifiersOnly) {
             if (isKeyDown) {
                 if (!g_isKeyDown && AreRequiredModifiersPressed()) {
-                    g_isKeyDown = TRUE;
-                    printf("KEY_DOWN\n");
-                    fflush(stdout);
+                    EmitKeyDown();
                 }
             } else if (isKeyUp) {
                 if (g_isKeyDown && !AreRequiredModifiersPressed()) {
@@ -240,9 +267,7 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
             if (isKeyDown) {
                 // Only trigger if modifiers are satisfied and not already down
                 if (!g_isKeyDown && AreRequiredModifiersPressed()) {
-                    g_isKeyDown = TRUE;
-                    printf("KEY_DOWN\n");
-                    fflush(stdout);
+                    EmitKeyDown();
                 }
             } else if (isKeyUp) {
                 // Target key released
@@ -342,6 +367,9 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    g_masksMenu = IsAltVk(g_targetVk) || IsWinVk(g_targetVk) || g_requireAlt || g_requireWin;
+    g_mainThreadId = GetCurrentThreadId();
+
     // Log what we're listening for
     fprintf(stderr, "Listening for: %s (VK=0x%02X, Ctrl=%d, Alt=%d, Shift=%d, Win=%d, ModOnly=%d)\n",
             argv[1], g_targetVk, g_requireCtrl, g_requireAlt, g_requireShift, g_requireWin, g_useModifiersOnly);
@@ -363,6 +391,10 @@ int main(int argc, char* argv[]) {
     // Message loop - required for low-level hooks to work
     MSG msg;
     while (GetMessage(&msg, NULL, 0, 0) > 0) {
+        if (msg.hwnd == NULL && msg.message == WM_SEND_MENU_MASK) {
+            SendMenuMask();
+            continue;
+        }
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
