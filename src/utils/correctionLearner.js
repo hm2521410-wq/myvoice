@@ -2,6 +2,7 @@
  * Extracts transcription corrections by diffing original text against
  * the edited field value. Returns corrected words to add to the custom dictionary.
  */
+const { isDictionaryTerm } = require("../helpers/dictionaryGuards");
 
 // Swapping one everyday word for another ("why" -> "what") is a content edit,
 // not vocabulary; learning it would only pad the cleanup prompt. Words under
@@ -264,7 +265,7 @@ function extractCorrections(originalText, fieldValue, existingDictionary) {
   if (originalText === fieldValue) return [];
 
   if (CJK.test(originalText) || CJK.test(fieldValue)) {
-    return extractJapaneseCorrections(originalText, fieldValue, existingDictionary);
+    return extractJapaneseCorrections(originalText, fieldValue, existingDictionary).filter(isDictionaryTerm);
   }
 
   const editedRegion = findEditedRegion(originalText, fieldValue);
@@ -291,6 +292,7 @@ function extractCorrections(originalText, fieldValue, existingDictionary) {
     if (seenCorrections.has(normalizedCorrected)) continue;
     if (origWord.toLowerCase() === normalizedCorrected) continue;
     if (correctedWord.length < 3) continue;
+    if (!isDictionaryTerm(correctedWord)) continue;
     if (COMMON_WORDS.has(normalizedCorrected)) continue;
 
     // 0.65 threshold allows phonetic corrections like "Shunade" → "Sinead" (dist 4/7 = 0.57)

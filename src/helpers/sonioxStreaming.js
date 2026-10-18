@@ -1,4 +1,5 @@
 const WebSocket = require("ws");
+const { dictionaryTerms } = require("./dictionaryGuards");
 const {
   providerError,
   providerHttpError,
@@ -22,10 +23,8 @@ function buildSonioxConfig({ keyterms = [], sampleRate = 16000 } = {}, onTruncat
   let omitted = 0;
   // Settings appends newly added words; newest additions get first claim on
   // the context budget. There is no last-used timestamp in the upstream store.
-  for (const value of [...(Array.isArray(keyterms) ? keyterms : [])].reverse()) {
-    if (typeof value !== "string") continue;
-    const term = value.trim();
-    if (!term || seen.has(term)) continue;
+  for (const term of dictionaryTerms(keyterms).reverse()) {
+    if (seen.has(term)) continue;
     seen.add(term);
     if (
       Buffer.byteLength(JSON.stringify({ terms: [...terms, term] }), "utf8") > CONTEXT_BYTE_LIMIT

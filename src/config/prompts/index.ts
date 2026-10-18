@@ -2,6 +2,7 @@ import i18n, { normalizeUiLanguage } from "../../i18n";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { en as enPrompts } from "../../locales/prompts";
 import { getLanguageInstruction } from "../../utils/languageSupport";
+import { dictionaryTerms } from "../../helpers/dictionaryGuards.js";
 import { PROMPT_KINDS, PLAIN_TEXT_RESPONSE_SUFFIX, type PromptKind } from "./registry";
 
 export { PROMPT_KINDS, PROMPT_KIND_LIST, type PromptKind } from "./registry";
@@ -50,12 +51,13 @@ export function appendDictionarySuffix(
   customDictionary?: string[],
   uiLanguage?: string
 ): string {
-  if (!customDictionary?.length) return prompt;
+  const terms = dictionaryTerms(customDictionary);
+  if (!terms.length) return prompt;
   const locale = normalizeUiLanguage(uiLanguage || "en");
   const suffix = i18n.getFixedT(locale, "prompts")("dictionarySuffix", {
     defaultValue: enPrompts.dictionarySuffix,
   });
-  return prompt + suffix + customDictionary.join(", ");
+  return prompt + suffix + terms.join(", ");
 }
 
 // Append after every other suffix: trailing instructions are the ones models weight most.
