@@ -26,6 +26,8 @@ const DEFAULTS = {
   allowLocalFallback: true,
   useCleanupModel: true,
   cleanupProviderOrder: DEFAULT_CLEANUP_ORDER,
+  // The idle pill sits over other apps all day; show it only while dictating.
+  floatingIconAutoHide: true,
 };
 
 // Capture before upstream migrations synthesize mode keys for a fresh profile.

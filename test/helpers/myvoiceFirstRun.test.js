@@ -27,6 +27,7 @@ test("fresh profile uses Soniox, Japanese/English, turbo fallback and the Luna c
   assert.equal(patch.cleanupProvider, "openai");
   assert.equal(patch.cleanupModel, "gpt-5.6-luna");
   assert.equal(patch.cleanupProviderOrder, "openai,gemini,gemini-lite");
+  assert.equal(patch.floatingIconAutoHide, true);
 });
 
 test("defaults preserve saved false, empty strings, language, model and provider selections", () => {
