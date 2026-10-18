@@ -3,6 +3,28 @@ const assert = require("node:assert/strict");
 
 const load = () => import("../../scripts/myvoice/compare-cleanup.mjs");
 
+test("Windows CLI reads BOM JSON and writes a private report when both keys are absent", async (t) => {
+  const fs = require("node:fs/promises");
+  const path = require("node:path");
+  const os = require("node:os");
+  const { promisify } = require("node:util");
+  const run = promisify(require("node:child_process").execFile);
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "myvoice-compare-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const input = path.join(directory, "inputs.json");
+  const output = path.join(directory, "out.md");
+  await fs.writeFile(input, '\uFEFF{"inputs":["synthetic"],"dictionary":[]}');
+  const result = await run(
+    process.execPath,
+    [path.resolve(__dirname, "../../scripts/myvoice/compare-cleanup.mjs"), input, output],
+    {
+      env: { ...process.env, OPENAI_API_KEY: "", GEMINI_API_KEY: "" },
+    }
+  );
+  assert.equal(JSON.parse(result.stdout).skipped, 2);
+  assert.match(await fs.readFile(output, "utf8"), /Skipped: missing key/);
+});
+
 test("comparison defaults stay outside the repository and model lists are validated", async () => {
   const { parseArgs } = await load();
   const options = parseArgs([]);

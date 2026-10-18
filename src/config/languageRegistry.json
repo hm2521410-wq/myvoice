@@ -262,7 +262,7 @@
       "whisper": true,
       "parakeet": false,
       "assemblyai": false,
-      "instruction": "LANGUAGE CONTEXT: The user's preferred language is Japanese. The transcribed text will be in Japanese. You MUST write your entire output in Japanese while maintaining proper Japanese grammar and punctuation. Preserve any English loanwords (katakana) or technical terms as the user spoke them."
+      "instruction": "LANGUAGE CONTEXT: The user's preferred language is Japanese. Write natural Japanese with proper grammar and punctuation. Keep English words, product names, technical terms and whole English sentences in English exactly as the user spoke them; never translate English into Japanese or Japanese into English."
     },
     {
       "code": "kn",

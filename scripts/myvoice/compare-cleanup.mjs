@@ -234,15 +234,17 @@ export async function main(args) {
   const relative = path.relative(root, options.output);
   if (!relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
     throw Error("Write personal comparison output outside the repository");
-  const parsed = JSON.parse(await fs.readFile(options.input, "utf8"));
+  const parsed = JSON.parse((await fs.readFile(options.input, "utf8")).replace(/^\uFEFF/, ""));
   let dictionary = parsed.dictionary;
   if (options.dictionary || !dictionary) {
     try {
       const data = JSON.parse(
-        await fs.readFile(
-          options.dictionary || path.resolve(root, "../dictionary/initial_dictionary.json"),
-          "utf8"
-        )
+        (
+          await fs.readFile(
+            options.dictionary || path.resolve(root, "../dictionary/initial_dictionary.json"),
+            "utf8"
+          )
+        ).replace(/^\uFEFF/, "")
       );
       dictionary = Array.isArray(data) ? data : data.words;
       if (!Array.isArray(dictionary)) throw Error("Invalid dictionary");

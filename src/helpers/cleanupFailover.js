@@ -1,7 +1,7 @@
 import { PROVIDER_ERROR_CODES as C, asProviderError, providerError } from "./providerHttpErrors.js";
 
 export const CLEANUP_MODELS = Object.freeze({
-  openai: "gpt-5-nano",
+  openai: "gpt-5-mini",
   gemini: "gemini-3.8-flash",
   "gemini-lite": "gemini-3.5-flash-lite",
 });
@@ -97,6 +97,22 @@ export class CleanupFailover {
           return result;
         } catch (error) {
           const classified = asProviderError(error, { provider: choice.provider, surface: "llm" });
+          if (
+            ![
+              C.KEY_MISSING,
+              C.AUTH_FAILED,
+              C.ACCESS_DENIED,
+              C.QUOTA_EXHAUSTED,
+              C.RATE_LIMITED,
+              C.UNAVAILABLE,
+              C.UNREACHABLE,
+              C.TIMEOUT,
+            ].includes(classified?.code)
+          ) {
+            // Policy, explicit endpoint and malformed-request errors keep their
+            // existing contract; they are not provider outages.
+            throw error;
+          }
           reason = classified?.code || C.ERROR;
           const key = [C.AUTH_FAILED, C.KEY_MISSING, C.ACCESS_DENIED].includes(reason)
             ? choice.provider

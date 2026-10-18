@@ -4,6 +4,11 @@ const assert = require("node:assert/strict");
 const { extractCorrections } = require("../../src/utils/correctionLearner.js");
 
 for (const [name, original, edited, expected, dictionary = []] of [
+  ["compound prefix", "機械倉庫学科", "機械創造工学科", ["機械創造工学科"]],
+  ["compound suffix", "美容数", "ビオ数", ["ビオ数"]],
+  ["Soniox compound", "今日はソニオクスで話します。", "今日はSonioxで話します。", ["Soniox"]],
+  ["expanded known compound", "機械倉庫学科", "機械創造工学科", [], ["機械創造工学科"]],
+  ["overlong compound", "カ".repeat(30) + "ト", "カ".repeat(30) + "ド", []],
   ["kanji homophone", "この性的な情報を確認します。", "この静的な情報を確認します。", ["静的"]],
   [
     "katakana brand",

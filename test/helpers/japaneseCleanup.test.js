@@ -29,8 +29,8 @@ test("Japanese cleanup ships the supplied prompt verbatim and keeps transcript/d
 test("cleanup suggestions use existing registry models, follow key availability and respect provider policy", async () => {
   const { suggestCleanupModel } = await import("../../src/models/cleanupModelSuggestion.ts");
   assert.equal(suggestCleanupModel({}), null);
-  assert.equal(suggestCleanupModel({ openaiApiKey: "key" }).model, "gpt-5-nano");
-  assert.equal(suggestCleanupModel({ geminiApiKey: "key" }).model, "gemini-3.5-flash-lite");
+  assert.equal(suggestCleanupModel({ openaiApiKey: "key" }).model, "gpt-5-mini");
+  assert.equal(suggestCleanupModel({ geminiApiKey: "key" }).model, "gemini-3.8-flash");
   assert.equal(
     suggestCleanupModel({ openaiApiKey: "key", geminiApiKey: "key" }).provider,
     "openai"
@@ -40,4 +40,15 @@ test("cleanup suggestions use existing registry models, follow key availability 
     "gemini"
   );
   assert.equal(suggestCleanupModel({ openaiApiKey: "key" }, []), null);
+});
+
+test("explicit Japanese cleanup preserves whole English sentences", async () => {
+  const { resolvePrompt } = await import("../../src/config/prompts/index.ts");
+  const prompt = resolvePrompt("cleanup", {
+    language: "ja",
+    uiLanguage: "ja",
+    agentName: "Assistant",
+  });
+  assert.ok(prompt.includes("whole English sentences in English exactly as the user spoke them"));
+  assert.ok(!prompt.includes("MUST write your entire output in Japanese"));
 });

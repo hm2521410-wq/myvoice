@@ -26,7 +26,8 @@ async function loadRealAudioManager(t) {
     isSignedIn: false,
     useCleanupModel: true,
     cleanupMode: "providers",
-    cleanupProvider: "openai",
+    // Providers outside the OpenAI/Gemini chain still require a saved model.
+    cleanupProvider: "anthropic",
     cleanupModel: "",
     useDictationAgent: false,
     useDictationTranslation: false,
@@ -70,7 +71,7 @@ test("cleanup on with no model warns once it is shown, and again after a fix bre
   window.electronAPI.processLocalReasoning = async () => ({ success: true, text: "Cleaned." });
   assert.equal(await manager.processTranscriptionCore("fixed now", "local"), "Cleaned.");
   assert.equal(manager._takePendingResultExtras().cleanupFailure, undefined);
-  setSettings({ cleanupMode: "providers", cleanupProvider: "openai", cleanupModel: "" });
+  setSettings({ cleanupMode: "providers", cleanupProvider: "anthropic", cleanupModel: "" });
   assert.equal((await dictate(manager, "broken again")).messageKey, UNCONFIGURED);
 
   setSettings({ useCleanupModel: false });
@@ -96,7 +97,7 @@ test("cleanup with nothing to run on warns even when the assistant is reachable"
 test("a BYOK cleanup model with no API key reports the missing key", async (t) => {
   const { manager, setSettings } = await loadRealAudioManager(t);
   // A model is selected, but no provider has a key, so the availability check fails.
-  setSettings({ cleanupModel: "gpt-5-mini" });
+  setSettings({ cleanupProvider: "openai", cleanupModel: "gpt-5-mini" });
   manager.isReasoningAvailable = async () => false;
 
   const failure = await dictate(manager, "no key words");
@@ -108,6 +109,20 @@ test("a BYOK cleanup model with no API key reports the missing key", async (t) =
   // A local model needs no key, so it is never reported as one missing.
   setSettings({ cleanupMode: "local", cleanupProvider: "local", cleanupModel: "test-model" });
   assert.equal(await dictate(manager, "local model words"), undefined);
+});
+
+test("OpenAI cleanup without a saved model uses the default chain and reports raw fallback once", async (t) => {
+  const { window, manager, setSettings } = await loadRealAudioManager(t);
+  setSettings({ cleanupProvider: "openai", cleanupModel: "" });
+  window.electronAPI.getOpenAIKey = async () => "";
+  window.electronAPI.getGeminiKey = async () => "";
+  const notices = [];
+  window.dispatchEvent = (event) => {
+    if (event.type === "myvoice-provider-notice") notices.push(event.detail);
+  };
+  assert.equal(await dictate(manager, "first raw transcript"), undefined);
+  assert.equal(await dictate(manager, "second raw transcript"), undefined);
+  assert.equal(notices.length, 1);
 });
 
 test("the Cloud batch and streaming paths warn when they skip an unreachable cleanup", async (t) => {

@@ -1,4 +1,5 @@
 import registry from "./modelRegistryData.json" with { type: "json" };
+import { CLEANUP_MODELS } from "../helpers/cleanupFailover.js";
 
 /** Small, low-latency registry models; a suggestion never changes saved choices. */
 export function suggestCleanupModel(
@@ -6,8 +7,8 @@ export function suggestCleanupModel(
   allowedProviders: string[] = ["openai", "gemini"]
 ) {
   const preferences = [
-    { provider: "openai", model: "gpt-5-nano", key: keys.openaiApiKey },
-    { provider: "gemini", model: "gemini-3.5-flash-lite", key: keys.geminiApiKey },
+    { provider: "openai", model: CLEANUP_MODELS.openai, key: keys.openaiApiKey },
+    { provider: "gemini", model: CLEANUP_MODELS.gemini, key: keys.geminiApiKey },
   ];
   for (const choice of preferences) {
     if (!choice.key?.trim() || !allowedProviders.includes(choice.provider)) continue;

@@ -15,6 +15,7 @@ const chain = cleanupChain(settings);
 const error = (code) => providerError(code, { provider: "test", surface: "llm" });
 
 test("cleanup defaults, saved primary model and editable order", () => {
+  assert.equal(cleanupChain({})[0].model, "gpt-5-mini");
   assert.deepEqual(
     chain.map((c) => c.provider),
     ["openai", "gemini", "gemini"]
@@ -94,6 +95,26 @@ test("all failed uses raw transcript and notifies once until recovery", async ()
   }
   assert.equal(notices.length, 1);
   assert.equal(notices[0].state, "raw");
+});
+
+test("cleanup propagates policy and non-retryable request errors without opening breakers", async () => {
+  for (const failure of [
+    new Error("policy restriction"),
+    error(C.BAD_REQUEST),
+    error(C.MODEL_NOT_FOUND),
+  ]) {
+    const service = new CleanupFailover();
+    let calls = 0;
+    await assert.rejects(
+      service.run("raw", chain, async () => {
+        calls++;
+        throw failure;
+      }),
+      (caught) => caught === failure
+    );
+    assert.equal(calls, 1);
+    assert.equal(service.breakers.size, 0);
+  }
 });
 
 test("shared 8-second deadline aborts the request and never dispatches a late fallback", async () => {

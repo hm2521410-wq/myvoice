@@ -492,6 +492,9 @@ class ReasoningService extends BaseReasoningService {
     if (
       config.inferenceScope === "dictationCleanup" &&
       !config.provider &&
+      config.lanUrl === undefined &&
+      config.baseUrl === undefined &&
+      config.customApiKey === undefined &&
       !config.systemPrompt &&
       !config.requiresAgent &&
       usesCleanupFailover(settings)
@@ -500,6 +503,7 @@ class ReasoningService extends BaseReasoningService {
         text,
         cleanupChain(settings),
         async (choice, signal) => {
+          assertReasoningAllowedByPolicy(choice.provider, "providers");
           if (!(await this.providerContext.getApiKey(choice.provider))) {
             throw providerError(PROVIDER_ERROR_CODES.KEY_MISSING, {
               provider: choice.provider,

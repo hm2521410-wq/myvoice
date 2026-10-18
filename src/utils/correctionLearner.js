@@ -21,6 +21,8 @@ const COMMON_WORDS = new Set(
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const VOCABULARY = /[\p{Script=Han}\p{Script=Katakana}\p{Script=Latin}\p{N}]/u;
 const HIRAGANA_WORD = /^\p{Script=Hiragana}+$/u;
+const COMPOUND_PREFIX = /[\p{Script=Han}\p{Script=Katakana}\p{Script=Latin}\p{N}ー]+$/u;
+const COMPOUND_SUFFIX = /^[\p{Script=Han}\p{Script=Katakana}\p{Script=Latin}\p{N}ー]+/u;
 const stripEdges = (text) => text.replace(/^[\p{P}\s]+|[\p{P}\s]+$/gu, "");
 
 function extractJapaneseCorrections(originalText, fieldValue, existingDictionary) {
@@ -83,7 +85,19 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
     changed += editDistance(before, after);
   }
   const total = Math.max(joinWords(original).length, joinWords(edited).length);
-  if (!total || changed > total * 0.5) return [];
+  // A short standalone compound can replace two of three characters while
+  // retaining its aligned suffix (美容 + 数 → ビオ + 数). Allow that anchored
+  // vocabulary correction; sentence rewrites retain the 50% guard.
+  const compoundOnly = /^[\p{Script=Han}\p{Script=Katakana}\p{Script=Latin}\p{N}ー]+$/u;
+  const anchoredCompound =
+    runs.length === 1 &&
+    dp[m][n] > 0 &&
+    total <= 30 &&
+    runs[0].original.length > 0 &&
+    runs[0].edited.length > 0 &&
+    compoundOnly.test(originalText) &&
+    compoundOnly.test(fieldValue);
+  if (!total || changed > total * (anchoredCompound ? 2 / 3 : 0.5)) return [];
 
   const known = new Set(
     (Array.isArray(existingDictionary) ? existingDictionary : []).map((word) => word.toLowerCase())
@@ -120,9 +134,22 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
     }
     // Do not merge through punctuation into an entire phrase or sentence.
     if (/[\p{P}\s]/u.test(after)) continue;
-    const normalized = after.toLowerCase();
+    // Segment alignment can leave unchanged pieces of one compound outside
+    // the replaced run (機械 + 創造工学科, or ビオ + 数). Recover both edges
+    // using offsets in the edited text, stopping at grammar or punctuation.
+    const start = entry.edited[0].index;
+    const last = entry.edited.at(-1);
+    const end = last.index + last.segment.length;
+    const term = VOCABULARY.test(after)
+      ? (fieldValue.slice(0, start).match(COMPOUND_PREFIX)?.[0] || "") +
+        after +
+        (fieldValue.slice(end).match(COMPOUND_SUFFIX)?.[0] || "")
+      : after;
+    // Reject oversized compounds instead of teaching a truncated word.
+    if ([...term].length > 30) continue;
+    const normalized = term.toLowerCase();
     if (!known.has(normalized)) {
-      results.push(after);
+      results.push(term);
       known.add(normalized);
     }
   }
@@ -265,7 +292,9 @@ function extractCorrections(originalText, fieldValue, existingDictionary) {
   if (originalText === fieldValue) return [];
 
   if (CJK.test(originalText) || CJK.test(fieldValue)) {
-    return extractJapaneseCorrections(originalText, fieldValue, existingDictionary).filter(isDictionaryTerm);
+    return extractJapaneseCorrections(originalText, fieldValue, existingDictionary).filter(
+      isDictionaryTerm
+    );
   }
 
   const editedRegion = findEditedRegion(originalText, fieldValue);
