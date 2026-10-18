@@ -2152,6 +2152,7 @@
         "installAndRestart": "Installa e riavvia",
         "latestVersion": "Hai già l'ultima versione",
         "managedByPackageManager": "Gli aggiornamenti vengono installati tramite il gestore pacchetti",
+        "disabledInFork": "Gli aggiornamenti sono disattivati in questa versione personale.",
         "newVersion": "È disponibile una versione più recente",
         "newVersionAvailable": "Nuova versione disponibile",
         "restarting": "Riavvio...",

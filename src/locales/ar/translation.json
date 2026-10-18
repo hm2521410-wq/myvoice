@@ -3805,6 +3805,7 @@
         "installAndRestart": "تثبيت وإعادة التشغيل",
         "latestVersion": "أنت تستخدم أحدث إصدار",
         "managedByPackageManager": "يتم تثبيت التحديثات عبر مدير الحزم لديك",
+        "disabledInFork": "التحديثات معطلة في هذا الإصدار الشخصي.",
         "newVersion": "يتوفر إصدار أحدث",
         "newVersionAvailable": "يتوفر إصدار جديد",
         "restarting": "جاري إعادة التشغيل...",

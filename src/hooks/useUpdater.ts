@@ -28,7 +28,7 @@ let globalState: UpdateState = {
     updateAvailable: false,
     updateDownloaded: false,
     isDevelopment: false,
-    isSupported: true,
+    isSupported: false,
   },
   info: null,
   downloadProgress: 0,

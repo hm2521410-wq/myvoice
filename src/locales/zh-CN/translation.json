@@ -2152,6 +2152,7 @@
         "installAndRestart": "安装并重启",
         "latestVersion": "你已经是最新版本",
         "managedByPackageManager": "更新通过您的包管理器安装",
+        "disabledInFork": "此个人版本已禁用更新。",
         "newVersion": "有更新的版本可用",
         "newVersionAvailable": "有新版本可用",
         "restarting": "正在重启...",

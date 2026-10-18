@@ -38,6 +38,20 @@ Phase 3 logs and private comparison output are under `%TEMP%/myvoice-phase3/`.
   reproduce the supported runner, so those results are not claimed as verification.
   The normal full suite must be repeated in an unrestricted session.
 
+### 14. Disable upstream updates
+
+- Hard-disabled updater support, feed setup, startup/periodic/manual checks,
+  downloads, installation and staged-update handling. Automatic download and
+  install-on-quit flags are false, regardless of saved preferences.
+- Removed `electron-builder.json`'s upstream publish target (`publish: null`).
+  Settings says updates are disabled, localized in all 11 locales; the automatic
+  update toggle and misleading latest-version badge are hidden.
+- In-process regression suite: **7 passed / 0 failed**, checking production and
+  development across Windows/macOS/Linux with a mock that fails on any updater
+  method invocation. Builder feed check also passes. Typecheck, lint and i18n PASS.
+  No installed/packaged app was launched; absence of real packaged feed traffic
+  remains an item 16 check.
+
 Date: 2026-10-18. Windows 11, Node v24.15.0, Electron 41.10.7.
 Branch: `myvoice/main`. Resumed after `a59fbc659` with the interrupted item 6 changes
 still in the working tree. No push was performed. Keys, personal dictionaries,

@@ -4620,10 +4620,10 @@ EOF`,
                   <SettingsRow
                     label={t("settingsPage.general.updates.currentVersion")}
                     description={
-                      updateStatus.isDevelopment
-                        ? t("settingsPage.general.updates.devMode")
-                        : !updateStatus.isSupported
-                          ? t("settingsPage.general.updates.managedByPackageManager")
+                      !updateStatus.isSupported
+                        ? t("settingsPage.general.updates.disabledInFork")
+                        : updateStatus.isDevelopment
+                          ? t("settingsPage.general.updates.devMode")
                           : isUpdateAvailable
                             ? t("settingsPage.general.updates.newVersionAvailable")
                             : t("settingsPage.general.updates.latestVersion")
@@ -4636,7 +4636,7 @@ EOF`,
                       >
                         {currentVersion || t("settingsPage.general.updates.versionPlaceholder")}
                       </span>
-                      {updateStatus.isDevelopment ? (
+                      {!updateStatus.isSupported ? null : updateStatus.isDevelopment ? (
                         <Badge variant="warning">
                           {t("settingsPage.general.updates.badges.dev")}
                         </Badge>

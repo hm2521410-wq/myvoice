@@ -1,8 +1,9 @@
 const { autoUpdater } = require("electron-updater");
 
-// electron-updater can only replace an AppImage on Linux; deb, rpm and tar.gz
-// installs are updated by the package manager instead.
-const isUpdaterSupported = process.platform !== "linux" || Boolean(process.env.APPIMAGE);
+// This personal fork must never be replaced by an upstream OpenWhispr release.
+// Guard every entry point, including manual IPC and background checks.
+const isUpdaterSupported = false;
+const UPDATES_DISABLED = "Updates are disabled in this fork";
 
 class UpdateManager {
   constructor() {
@@ -27,6 +28,9 @@ class UpdateManager {
   }
 
   setupAutoUpdater() {
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    if (!isUpdaterSupported) return;
     if (process.env.NODE_ENV === "development") {
       return;
     }
@@ -157,6 +161,7 @@ class UpdateManager {
   }
 
   async checkForUpdates() {
+    if (!isUpdaterSupported) return { updateAvailable: false, message: UPDATES_DISABLED };
     try {
       if (process.env.NODE_ENV === "development") {
         return {
@@ -198,6 +203,7 @@ class UpdateManager {
   }
 
   async downloadUpdate() {
+    if (!isUpdaterSupported) return { success: false, message: UPDATES_DISABLED };
     try {
       if (process.env.NODE_ENV === "development") {
         return {
@@ -234,6 +240,7 @@ class UpdateManager {
   }
 
   async installUpdate() {
+    if (!isUpdaterSupported) return { success: false, message: UPDATES_DISABLED };
     try {
       if (process.env.NODE_ENV === "development") {
         return {
@@ -304,6 +311,10 @@ class UpdateManager {
   }
 
   setAutoUpdatesEnabled(enabled) {
+    if (!isUpdaterSupported) {
+      this.autoUpdatesEnabled = false;
+      return;
+    }
     this.autoUpdatesEnabled = enabled;
     // The startup check may have found an update before the renderer synced.
     if (enabled) this._autoDownloadIfEnabled();
@@ -319,6 +330,7 @@ class UpdateManager {
   // On macOS a finished download is handed to Squirrel.Mac, which installs it on any
   // quit from then on; MacUpdater records that hand-off in squirrelDownloadedUpdate.
   hasStagedUpdate() {
+    if (!isUpdaterSupported) return false;
     return process.platform === "darwin" && autoUpdater.squirrelDownloadedUpdate === true;
   }
 
@@ -332,6 +344,7 @@ class UpdateManager {
   // Checks always run so the sidebar can offer a manual download when automatic
   // updates are off; a failed background check is logged and never surfaced.
   _autoCheckForUpdates(label) {
+    if (!isUpdaterSupported) return;
     console.log(`🔄 ${label} update check...`);
     autoUpdater.checkForUpdates().catch((err) => {
       console.error(`${label} update check failed:`, err);

@@ -2446,6 +2446,7 @@
         "installAndRestart": "Installieren & neu starten",
         "latestVersion": "Sie verwenden die neueste Version",
         "managedByPackageManager": "Updates werden über deinen Paketmanager installiert",
+        "disabledInFork": "Updates sind in dieser persönlichen Version deaktiviert.",
         "newVersion": "Eine neuere Version ist verfügbar",
         "newVersionAvailable": "Neue Version verfügbar",
         "restarting": "Wird neu gestartet...",

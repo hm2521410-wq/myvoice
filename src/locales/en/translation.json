@@ -2446,6 +2446,7 @@
         "installAndRestart": "Install & Restart",
         "latestVersion": "You're on the latest version",
         "managedByPackageManager": "Updates are installed through your package manager",
+        "disabledInFork": "Updates are disabled in this personal build.",
         "newVersion": "A newer version is available",
         "newVersionAvailable": "New version available",
         "restarting": "Restarting...",

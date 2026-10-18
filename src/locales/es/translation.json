@@ -2204,6 +2204,7 @@
         "installAndRestart": "Instalar y reiniciar",
         "latestVersion": "Tienes la última versión",
         "managedByPackageManager": "Las actualizaciones se instalan a través de tu gestor de paquetes",
+        "disabledInFork": "Las actualizaciones están desactivadas en esta versión personal.",
         "newVersion": "Hay una versión más reciente disponible",
         "newVersionAvailable": "Nueva versión disponible",
         "restarting": "Reiniciando...",
