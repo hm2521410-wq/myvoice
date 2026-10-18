@@ -19,6 +19,12 @@ function readInitialSession(): OnboardingSession {
   if (stored) return stored;
 
   const session = createOnboardingSession();
+  if (localStorage.getItem("_myvoicePreconfigured") === "1") {
+    session.authPath = "guest";
+    session.setupMode = "byok";
+    session.currentStepId = "permissions";
+    return session;
+  }
   session.currentStepId = migrateLegacyOnboardingStep(
     localStorage.getItem(LEGACY_ONBOARDING_STEP_KEY)
   );

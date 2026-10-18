@@ -39,10 +39,10 @@ export function parseDictionaryFile(text, fileName) {
 
 // Both the file picker and local import verification write through the same
 // settings delta as manual Dictionary edits (SQLite, persistence and sync).
-export function applyDictionaryFileImport(text, fileName, store) {
+export function applyDictionaryFileImport(text, fileName, store, guard = () => true) {
   const existing = new Set(store.customDictionary.map((word) => word.trim().toLowerCase()));
   const additions = parseDictionaryFile(text, fileName).filter(
-    (word) => !existing.has(word.toLowerCase())
+    (word) => guard(word) && !existing.has(word.toLowerCase())
   );
   if (additions.length) store.updateCustomDictionary({ add: additions });
   return additions.length;

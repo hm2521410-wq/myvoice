@@ -1,57 +1,5 @@
 # myvoice implementation report 2
 
-## Phase 3 (2026-10-18)
-
-Work items 13–15 only; item 16 belongs to Claude. No installer build, installation,
-push, real-profile dictionary import or user-environment modification was performed.
-Phase 3 logs and private comparison output are under `%TEMP%/myvoice-phase3/`.
-
-### 13. OpenAI cleanup default and effort
-
-- Default chain remains `openai,gemini,gemini-lite`; OpenAI now uses the existing
-  registry model `gpt-5.6-luna`. The family constraint sends `none` for cleanup on
-  both Responses (`reasoning.effort`) and Chat Completions (`reasoning_effort`).
-  A 400 retries once without that field, with a debug log containing no key/body.
-  The standalone comparison script shares the effort constant and bounded retry.
-- A one-time profile migration changes an OpenAI cleanup selection of exactly
-  `gpt-5-mini`; other selections stay. Regression tests cover migration, both
-  transports, the retry limit and comparison request shape.
-- Live comparison of the existing 12 private inputs: **24 passed / 0 failed**.
-  OpenAI median **1,134.5 ms**, range **811–2,146 ms**; Gemini Flash median
-  **1,633.5 ms**, range **1,293–1,931 ms**. Keys came from process/user environment;
-  only lengths were logged (Soniox 147, OpenAI 164, Gemini 53).
-- A child-process-only deliberately invalid OpenAI key produced
-  `PROVIDER_AUTH_FAILED`; the real failover helper called OpenAI → Gemini, then
-  Gemini on the second invocation, with **one notification callback**. Both Gemini
-  calls returned live output. This harness used the comparison transport and real
-  breaker; it did not observe the Electron toast or Windows notification visually.
-- `npm run typecheck`, `npm run lint`, `npm run i18n:check`: PASS. Lint has the
-  existing warnings only. `git diff --check`: PASS.
-- **Execution limitation:** this session's restricted Windows process environment
-  rejects Node child processes using pipes (`spawn EPERM`), including Node's test
-  workers and esbuild. The exact `npm test` completed with **0 passed / 821 failed
-  test-file wrappers**, before assertions ran. These are infrastructure failures,
-  not a comparable replacement for the prior **8,184 tests / 7,662 passed / 63
-  failed / 458 skipped / 1 todo**, whose failures occupied 21 files. An in-process
-  run of the plain-JS cleanup/comparison suites passed **19 / 20**; the remaining
-  CLI subprocess test hit the same EPERM. Removing tsx for renderer tests does not
-  reproduce the supported runner, so those results are not claimed as verification.
-  The normal full suite must be repeated in an unrestricted session.
-
-### 14. Disable upstream updates
-
-- Hard-disabled updater support, feed setup, startup/periodic/manual checks,
-  downloads, installation and staged-update handling. Automatic download and
-  install-on-quit flags are false, regardless of saved preferences.
-- Removed `electron-builder.json`'s upstream publish target (`publish: null`).
-  Settings says updates are disabled, localized in all 11 locales; the automatic
-  update toggle and misleading latest-version badge are hidden.
-- In-process regression suite: **7 passed / 0 failed**, checking production and
-  development across Windows/macOS/Linux with a mock that fails on any updater
-  method invocation. Builder feed check also passes. Typecheck, lint and i18n PASS.
-  No installed/packaged app was launched; absence of real packaged feed traffic
-  remains an item 16 check.
-
 Date: 2026-10-18. Windows 11, Node v24.15.0, Electron 41.10.7.
 Branch: `myvoice/main`. Resumed after `a59fbc659` with the interrupted item 6 changes
 still in the working tree. No push was performed. Keys, personal dictionaries,
@@ -422,3 +370,239 @@ messages were sent, and nothing was pushed.
   pass (the same six existing lint warnings); changed test files also pass
   ESLint. Logs and the file comparison are local-only in
   `%TEMP%/myvoice-item12/`. No push was performed.
+
+## Phase 3 (2026-10-18)
+
+Work items 13–15 only; item 16 belongs to Claude. No installer build, installation,
+push, real-profile dictionary import or user-environment modification was performed.
+Phase 3 logs and private comparison output are under `%TEMP%/myvoice-phase3/`.
+
+### 13. OpenAI cleanup default and effort
+
+- Default chain remains `openai,gemini,gemini-lite`; OpenAI now uses the existing
+  registry model `gpt-5.6-luna`. The family constraint sends `none` for cleanup on
+  both Responses (`reasoning.effort`) and Chat Completions (`reasoning_effort`).
+  A 400 retries once without that field, with a debug log containing no key/body.
+  The standalone comparison script shares the effort constant and bounded retry.
+- A one-time profile migration changes an OpenAI cleanup selection of exactly
+  `gpt-5-mini`; other selections stay. Regression tests cover migration, both
+  transports, the retry limit and comparison request shape.
+- Live comparison of the existing 12 private inputs: **24 passed / 0 failed**.
+  OpenAI median **1,134.5 ms**, range **811–2,146 ms**; Gemini Flash median
+  **1,633.5 ms**, range **1,293–1,931 ms**. Keys came from process/user environment;
+  only lengths were logged (Soniox 147, OpenAI 164, Gemini 53).
+- A child-process-only deliberately invalid OpenAI key produced
+  `PROVIDER_AUTH_FAILED`; the real failover helper called OpenAI → Gemini, then
+  Gemini on the second invocation, with **one notification callback**. Both Gemini
+  calls returned live output. This harness used the comparison transport and real
+  breaker; it did not observe the Electron toast or Windows notification visually.
+- `npm run typecheck`, `npm run lint`, `npm run i18n:check`: PASS. Lint has the
+  existing warnings only. `git diff --check`: PASS.
+- **Execution limitation:** this session's restricted Windows process environment
+  rejects Node child processes using pipes (`spawn EPERM`), including Node's test
+  workers and esbuild. The exact `npm test` completed with **0 passed / 821 failed
+  test-file wrappers**, before assertions ran. These are infrastructure failures,
+  not a comparable replacement for item 12's **8,186 tests / 7,664 passed / 63
+  failed / 458 skipped / 1 todo**, whose failures occupied 21 files. An in-process
+  run of the plain-JS cleanup/comparison suites passed **19 / 20**; the remaining
+  CLI subprocess test hit the same EPERM. Removing tsx for renderer tests does not
+  reproduce the supported runner, so those results are not claimed as verification.
+  The normal full suite must be repeated in an unrestricted session.
+
+### 14. Disable upstream updates
+
+- Hard-disabled updater support, feed setup, startup/periodic/manual checks,
+  downloads, installation and staged-update handling. Automatic download and
+  install-on-quit flags are false, regardless of saved preferences.
+- Removed `electron-builder.json`'s upstream publish target (`publish: null`).
+  Settings says updates are disabled, localized in all 11 locales; the automatic
+  update toggle and misleading latest-version badge are hidden.
+- In-process regression suite: **7 passed / 0 failed**, checking production and
+  development across Windows/macOS/Linux with a mock that fails on any updater
+  method invocation. Builder feed check also passes. Typecheck, lint and i18n PASS.
+  No installed/packaged app was launched; absence of real packaged feed traffic
+  remains an item 16 check.
+
+### 15. First-run defaults and dictionary import
+
+- Capture missing settings before upstream legacy migrations create mode keys.
+  After secret hydration, a profile without a saved transcription selection uses
+  Soniox `stt-rt-v5` when its key is available. Japanese is the default language;
+  the existing Soniox builder still sends both `ja` and `en` hints. Local settings
+  default to whisper/turbo, with local fallback enabled. Saved selections,
+  languages, models, empty strings and explicit false values are preserved.
+- Cleanup defaults to enabled and the item 13 OpenAI/Flash/Flash-Lite chain.
+  Existing cleanup selections, including legacy provider selections, are preserved.
+- Windows environment fallback reads only the four recognized variable names
+  from `HKCU\\Environment` when inheritance is missing. It neither persists nor
+  logs values, and Settings/user-profile secrets retain precedence. Registry
+  parsing is tested; running this fallback inside the installed app is unverified.
+- Initial dictionary import runs after SQLite/cache reconciliation and before
+  the automatic assistant-name dictionary entry. It reuses `applyDictionaryFileImport`
+  and the manual-edit `applyDictionaryChanges` database delta, with the item 7
+  vocabulary guard. A main-process promise serializes simultaneous requests.
+  Successful persistence writes `myvoice-initial-dictionary-imported.json` in the
+  current profile; later deletion of words and app restarts do not re-import.
+  Unset/unreadable/malformed files and failed saves do not latch the marker.
+  No personal path is embedded in code.
+- Tests used generated JSON/TXT files and fresh temporary profile directories,
+  with a disk-backed dictionary adapter (not HM's SQLite/profile). The JSON probe
+  imported **2 valid synthetic terms**, deduped case/whitespace and rejected short,
+  symbol-only and numeric-only entries. Concurrent import, persisted marker,
+  simulated relaunch/deletion, invalid files, failed writes and nonempty profiles
+  are covered. The probe set `MYVOICE_INITIAL_DICTIONARY` only in its test process
+  and restored it afterwards; it remains unset in HM's Windows user environment.
+- A fresh Windows Soniox profile takes the existing guest onboarding path directly
+  through microphone permissions and dictation hotkey confirmation. Account and
+  provider setup are skipped; existing sessions and signed-in flows retain their
+  routes. Finalization records guest status and does not call cloud health checks.
+  The normal unconfigured BYOK/no-account route also remains available.
+- CUDA already defaults to enabled when its binary pack is installed and no saved
+  opt-out/failure exists (`WhisperManager.resolveGpuStartOptions`). This work keeps
+  that GPU path. **The production profile's CUDA pack is not verified or installed**;
+  Phase 2 only established the development profile's CUDA pack and shared GGML
+  turbo model. Claude must make the production fallback usable in item 16.
+
+### Final Phase 3 verification
+
+| Check | Result |
+| --- | --- |
+| Plain-JS in-process defaults/import/updater/cleanup suites | **33 passed, 0 failed** |
+| Comparison/cleanup in-process probe | **19 passed, 1 EPERM subprocess failure** |
+| Additional TypeScript smoke probe | PASS: both app effort shapes, bounded retry, guest route |
+| `npm run lint` | PASS, 0 errors, 6 existing warnings across the two ESLint invocations |
+| `npm run typecheck` | PASS |
+| `npm run i18n:check` | PASS, all 11 locale keys/placeholders consistent |
+| `git diff --check` | PASS |
+| Final exact `npm test` | Exit 1: **0 passed, 822 failed test-file wrappers**, all `spawn EPERM` |
+
+The TypeScript smoke probe used in-process TypeScript transpilation and a registry
+lookup adapter to avoid esbuild's blocked subprocess. It is supplementary evidence,
+not the supported tsx/Vite test runner. New migration and onboarding regression
+tests are present, but their normal runner execution is **unverified**.
+
+The unchanged-main historical baseline was **8,102 total / 7,580 passed / 63 failed /
+458 skipped / 1 todo**, in 21 failing files. The immediate pre-Phase-3 result from
+item 12 was **8,186 / 7,664 / 63 / 458 / 1**, with the same 21 files. Phase 3's
+822 file-wrapper failures occur before assertions; **a new-versus-baseline failing
+assertion/file comparison cannot be established in this sandbox**. Do not treat
+these counts as 822 product regressions or claim that only the 21 baseline files
+fail. Repeat the full suite outside this environment before accepting the commits.
+
+`npm run dev` was attempted once. Native preparation completed using existing
+resources; no installer or dependency installation was run. The brand-font hook
+skipped fetching because no GitHub token was available. Launch was **not verified**:
+Vite config loading failed with `spawn EPERM`, and Electron could not create its
+profile singleton lock. Relevant log lines from `dev.log`:
+
+```text
+failed to load config from C:\Users\hm252\myvoice\app\src\vite.config.mjs
+Error: spawn EPERM
+[run-electron] Starting Electron with cleaned environment...
+[run-electron] Args: [ '--dev' ]
+ERROR:chrome\browser\process_singleton_win.cc:457] Lock file can not be created! Error code: 5
+```
+
+No physical microphone, target-app paste, visible notification, installed profile,
+CUDA inference or long recording was tested in this phase. The live API comparison
+and failover callback checks above succeeded independently of Electron.
+
+### Network contacts found
+
+This is a source audit of the ordinary guest dictation path, **not a captured
+startup/dictation network trace**: the app could not launch in this sandbox.
+The comparison/failover probes actually reached OpenAI and Gemini successfully.
+
+| Contact | When / payload on the configured guest path |
+| --- | --- |
+| `auth.openwhispr.com/api/auth/get-session` | Ambient auth-client session probes may occur on startup/refocus even for a guest; no dictation audio/text in the session request. `src/lib/auth.ts`, `authRequestContext.ts`, `hooks/useAuth.ts`. |
+| Configured OpenWhispr API origin (often `api.openwhispr.com`) | Main API URL comes from environment/bundled runtime config and defaults to empty in this repo. Cloud transcription/config and backup/Insights uploads require auth. Guest onboarding finalizes as BYOK without the cloud health request; no guest dictation audio/text upload was found. Public invitation previews are an optional separate path. |
+| `wss://stt-rt.soniox.com/transcribe-websocket` | Audio, language hints and guarded dictionary context during Soniox dictation; no idle socket. |
+| `api.openai.com/v1/responses` (or `/chat/completions`) | Transcript, cleanup instructions and guarded dictionary suffix for cleanup. Responses requests set `store: false`; the comparison script uses Chat Completions. |
+| `generativelanguage.googleapis.com/v1beta/models/...:generateContent` | Same cleanup text/context when Gemini Flash or Flash-Lite is used as fallback. |
+| `api.soniox.com/v1/organization/balance` | Optional throttled balance request only with separate `SONIOX_ORG_API_KEY`; the three speech/cleanup keys do not enable it. |
+| `docs.openwhispr.com/mcp` | Optional product-help/assistant requests, outside ordinary dictation/startup. |
+| GitHub / Hugging Face | Existing explicit model/helper download paths; no update feed is configured or checked by this fork. |
+| Local loopback | Development Vite, CLI bridge and local Whisper server, not external services. |
+
+No Sentry/PostHog/Mixpanel/Amplitude reporting SDK was found in this desktop source.
+`telemetryEnabled`, cloud backup and Insights sync default to false. Local analytics
+counters/history remain; `SyncService` gates remote backup/shared/Insights work on
+validated authentication and consent. No additional audio/transcript destination
+was found in the guest dictation path, so no unrelated network behavior was changed.
+
+### Windows hotkey and Aqua Voice
+
+Default dictation shortcut in main and renderer: **Control+Super = Ctrl+Win**.
+If native modifier-only registration is unavailable, upstream tries fallback keys
+including F8/F9; verify the effective key in the installed app. The existing Windows
+onboarding screen also offers **Right Ctrl** as a recommendation; choosing it saves
+that key instead of the default. Tap mode is the unsaved default: press once to
+start, speak, press again to stop/paste.
+
+Aqua Voice and AquaWindowsBridge were running during inspection. Read-only
+inspection of `%APPDATA%/Aqua Voice/settings.json` found activation **MetaLeft+KeyH
+(Win+H)**, lock **AltRight (Right Alt)**, cancel Escape, and no paste-last shortcut.
+There is **no exact shortcut conflict** with Ctrl+Win or Right Ctrl. Actual hook
+coexistence/key ordering was not exercised. Aqua Voice settings/processes were not
+changed or stopped.
+
+### Commit delivery and Claude's item 16 checks
+
+This session's permissions make the real repository `.git` **read-only**. Both
+`git add` and `git commit` were rejected creating `.git/index.lock`. The working
+tree contains all changes, while the original `myvoice/main` ref remains at
+`ea36dcf75b52305f30976426b945bdeb64db7c43`.
+
+To preserve the requested order and commit boundaries, an isolated Git directory
+at `%TEMP%/myvoice-phase3/git` references the original objects read-only and stores
+three new commits on its own `myvoice/main`. A portable `phase3.bundle` and three
+numbered patches are exported alongside it under `%TEMP%/myvoice-phase3/`.
+No private inputs, outputs, keys, personal dictionaries or generated binaries are
+included. Claude must import/advance the real branch before item 16; these commits
+are **not yet attached to the real repository branch**. For this exact delivered
+working tree, after verifying the base/ref and file contents, Claude can fetch
+the bundle's `refs/heads/myvoice/main` and use `git reset --mixed FETCH_HEAD` to
+advance Git metadata while retaining all working files. The patch series can also
+be applied to a clean checkout at the stated base.
+
+Before building/installing, Claude must:
+
+1. Import the commit series, run the supported focused tests and full `npm test`,
+   and compare failed files with the 21-file baseline. Recheck lint/typecheck/i18n.
+2. Check for an official installed OpenWhispr and stop/report if present, per SPEC.
+   Build only the unsigned x64 NSIS target with `electron-builder.unsigned-win.json`.
+3. Set the user-scope `MYVOICE_INITIAL_DICTIONARY` to HM's filtered dictionary file
+   **before the first production launch**, without logging its contents or keys.
+   A late setting after an assistant-name entry exists does not satisfy the empty
+   dictionary condition; do not clear HM's dictionary to force an import.
+4. Launch the installed executable and verify the production profile path and
+   Soniox model/language hints, enabled Luna cleanup/ordered fallback, approximately
+   403 imported words (possibly plus the upstream assistant-name entry), and the
+   import marker. Verify a restart/deletion does not trigger another import.
+5. Verify shared GGML turbo and the **production profile's** CUDA pack/bootstrap
+   availability using the app model manager, then confirm RTX 3070 CUDA inference
+   with the retained-recording local fallback. Development-profile CUDA alone is
+   insufficient. No CUDA download/installation was performed in Phase 3.
+6. Verify no update-feed contact, no uncaught errors, the guest two-screen route,
+   visible once-per-transition toast/Windows notice, actual microphone, hotkey,
+   target-app paste and Aqua Voice coexistence. Capture real startup/dictation
+   contacts if needed to resolve the source-audit limitations above. Quit cleanly.
+
+### Exact first-launch steps still required from HM
+
+After Claude finishes installation and the production-profile checks:
+
+1. Open the installed app. On the microphone permission screen, allow microphone
+   access (enable Windows microphone privacy access if the OS blocks it), select
+   the intended microphone if needed, and click Continue.
+2. On the shortcut screen, confirm **Ctrl+Win** to keep the default (or explicitly
+   choose Right Ctrl), then click Continue to finish. No OpenWhispr account, API-key
+   entry, cleanup-model selection or dictionary-file selection should be needed.
+3. Focus an editable target such as Notepad, tap the confirmed shortcut, speak,
+   and tap it again to stop and paste. The existing screen can select hold-to-talk
+   instead; then hold the chosen key while speaking and release to paste.
+
+These are the intended screens/actions verified by source and route tests, not
+observed packaged UI. Claude must update this report if the installed build needs
+any additional action, model download or OS permission from HM.

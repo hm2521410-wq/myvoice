@@ -107,6 +107,8 @@ export interface OnboardingRouteContext {
   requiredModelsPending?: boolean;
   /** A confirmed Enterprise workspace is already provisioned outside onboarding. */
   skipSetupChoice?: boolean;
+  /** Fresh Windows profile whose environment keys already configure dictation. */
+  preconfiguredDictation?: boolean;
 }
 
 // Dictation first, then Notes (the meeting recorder and its calendar
@@ -227,6 +229,9 @@ export function resetOnboardingProgress(storage: OnboardingStorage): void {
 }
 
 export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingStepId[] {
+  if (context.preconfiguredDictation && context.authPath === "guest") {
+    return ["permissions", "dictation-hotkey"];
+  }
   if (context.authPath === null) return ["auth"];
 
   const setupChoice = context.skipSetupChoice ? [] : (["setup-choice"] as OnboardingStepId[]);

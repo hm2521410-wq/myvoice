@@ -4,6 +4,27 @@ const test = require("node:test");
 
 const load = () => import("../../src/components/onboarding/flow.ts");
 
+test("preconfigured guest finishes with microphone permission and hotkey, without account or provider setup", async () => {
+  const { getOnboardingRoute, getNextOnboardingStep } = await load();
+  const route = getOnboardingRoute({
+    authPath: "guest",
+    setupMode: "byok",
+    agentAllowed: true,
+    preconfiguredDictation: true,
+  });
+  assert.deepEqual(route, ["permissions", "dictation-hotkey"]);
+  assert.equal(getNextOnboardingStep("permissions", route), "dictation-hotkey");
+  assert.equal(getNextOnboardingStep("dictation-hotkey", route), null);
+  assert.ok(
+    getOnboardingRoute({
+      authPath: "account",
+      setupMode: "byok",
+      agentAllowed: true,
+      preconfiguredDictation: true,
+    }).includes("auth")
+  );
+});
+
 test("account flow includes the complete guided setup", async () => {
   const { getOnboardingRoute } = await load();
   assert.deepEqual(

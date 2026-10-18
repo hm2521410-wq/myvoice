@@ -16,6 +16,7 @@ const os = require("os");
 const { isRestorablePasteTarget } = require("./windowsPasteTarget");
 const crypto = require("crypto");
 const debugLogger = require("./debugLogger");
+const { createInitialDictionaryImporter } = require("./initialDictionary");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
 const { PARAKEET_UNSUPPORTED_OS_CODE } = require("./parakeetCapability");
 const { getModelType, isSherpaLocalProvider } = require("./parakeetModelInfo");
@@ -652,6 +653,10 @@ class IPCHandlers {
   constructor(managers) {
     this.environmentManager = managers.environmentManager;
     this.databaseManager = managers.databaseManager;
+    this.importInitialDictionary = createInitialDictionaryImporter({
+      profilePath: app.getPath("userData"),
+      database: this.databaseManager,
+    });
     this.clipboardManager = managers.clipboardManager;
     this.whisperManager = managers.whisperManager;
     this.parakeetManager = managers.parakeetManager;
@@ -2114,6 +2119,19 @@ class IPCHandlers {
         this._autoLearnLatestData = null;
       }
       debugLogger.debug("[AutoLearn] Setting changed", { enabled: this._autoLearnEnabled });
+    });
+
+    ipcMain.handle("myvoice-import-initial-dictionary", async () => {
+      try {
+        const result = await this.importInitialDictionary();
+        if (result.status === "imported")
+          debugLogger.info("Initial dictionary imported", { count: result.count });
+        return result;
+      } catch {
+        // Missing/unreadable/invalid files must not prevent startup or expose personal paths.
+        debugLogger.debug("Initial dictionary import skipped: file or persistence unavailable");
+        return { status: "unavailable", count: 0 };
+      }
     });
 
     ipcMain.handle("db-get-dictionary", async () => {

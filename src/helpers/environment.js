@@ -6,6 +6,7 @@ const debugLogger = require("./debugLogger");
 const { normalizeUiLanguage } = require("./i18nMain");
 const secretCrypto = require("./secretCrypto");
 const { BYOK_API_KEYS } = require("../config/secretKeys");
+const { loadWindowsUserEnvironment } = require("./windowsUserEnvironment");
 
 const SECRET_KEYS = [
   ...BYOK_API_KEYS.map((k) => k.env),
@@ -71,6 +72,7 @@ class EnvironmentManager {
   }
 
   loadEnvironmentVariables() {
+    loadWindowsUserEnvironment();
     // App config (.env in userData) takes precedence over system env vars,
     // so keys saved by the user in Settings always win.
     const userDataEnv = path.join(app.getPath("userData"), ".env");

@@ -3,6 +3,7 @@ import { API_ENDPOINTS } from "../config/constants";
 import i18n, { normalizeUiLanguage } from "../i18n";
 import { ensureAgentNameInDictionary } from "../utils/agentName";
 import { chooseDictionaryStartupAction } from "../helpers/dictionaryStartup";
+import { captureMyvoiceSettings, myvoiceDefaults } from "../helpers/myvoiceDefaults.js";
 import logger from "../utils/logger";
 import whisperVadConstants from "../constants/whisperVad.json";
 import type {
@@ -68,6 +69,12 @@ let _ReasoningService: typeof import("../services/ReasoningService").default | n
 // dereference the bare localStorage global, and test harnesses import this
 // store with partial window stubs that don't define it.
 const isBrowser = typeof window !== "undefined" && typeof localStorage !== "undefined";
+const myvoiceSavedSettings = isBrowser ? captureMyvoiceSettings(localStorage) : {};
+const myvoiceFreshOnboarding =
+  isBrowser &&
+  ["onboardingCompleted", "onboardingSessionV2", "onboardingCurrentStep"].every(
+    (key) => localStorage.getItem(key) === null
+  );
 
 const DEFAULT_CLOUD_TRANSCRIPTION_PROVIDER = "openai";
 
@@ -3446,6 +3453,21 @@ export async function initializeSettings(): Promise<void> {
         sonioxApiKey: soniox || "",
       });
 
+      const defaults = myvoiceDefaults(myvoiceSavedSettings, Boolean(soniox));
+      for (const [key, value] of Object.entries(defaults.patch)) {
+        localStorage.setItem(key, Array.isArray(value) ? JSON.stringify(value) : String(value));
+      }
+      // Only a fresh, environment-configured Windows dictation profile gets the
+      // permission/hotkey route. Existing onboarding sessions remain resumable.
+      if (
+        defaults.preconfigured &&
+        window.electronAPI.getPlatform?.() === "win32" &&
+        myvoiceFreshOnboarding
+      ) {
+        localStorage.setItem("_myvoicePreconfigured", "1");
+      }
+      useSettingsStore.setState(defaults.patch);
+
       if (localStorage.getItem("_dictationAgentSeeded") === "key-pending") {
         const { chatAgentCustomApiKey, setDictationAgentCustomApiKey } =
           useSettingsStore.getState();
@@ -3627,6 +3649,21 @@ export async function initializeSettings(): Promise<void> {
         { error: (err as Error).message },
         "settings"
       );
+    }
+
+    // Import only after both durable storage and any legacy cache are reconciled,
+    // before the assistant name can make an empty dictionary look nonempty.
+    if (dictionarySyncSucceeded && useSettingsStore.getState().customDictionary.length === 0) {
+      try {
+        await window.electronAPI.importInitialDictionary?.();
+        const words = await window.electronAPI.getDictionary?.();
+        if (words) {
+          localStorage.setItem("customDictionary", JSON.stringify(words));
+          useSettingsStore.setState({ customDictionary: words });
+        }
+      } catch {
+        logger.debug("Initial dictionary import unavailable", {}, "settings");
+      }
     }
 
     // Sync snippets from SQLite <-> localStorage

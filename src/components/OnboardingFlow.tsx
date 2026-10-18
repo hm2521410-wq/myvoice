@@ -116,6 +116,29 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     clearSession,
   } = useOnboardingSession();
 
+  // Keys hydrate asynchronously after this component mounts. Keep the existing
+  // permission and hotkey screens, with no account/provider wizard for this profile.
+  useEffect(() => {
+    if (
+      !isSignedIn &&
+      localStorage.getItem("_myvoicePreconfigured") === "1" &&
+      session.authPath === null &&
+      session.currentStepId === "auth" &&
+      !session.resume.auth.authMode
+    ) {
+      setSession((current) => ({
+        ...current,
+        authPath: "guest",
+        setupMode: "byok",
+        currentStepId: "permissions",
+        history: [],
+      }));
+    }
+  }, [isSignedIn, session, setSession, settingsStore.cloudTranscriptionProvider]);
+
+  const preconfiguredDictation =
+    !isSignedIn && localStorage.getItem("_myvoicePreconfigured") === "1";
+
   const handleLogout = useCallback(async () => {
     await signOut();
     resetOnboardingProgress(localStorage);
@@ -320,6 +343,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         agentAllowed,
         requiredModelsPending,
         skipSetupChoice: skipSetupChoiceForEnterprise,
+        preconfiguredDictation,
       }),
     [
       agentAllowed,
@@ -327,6 +351,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       session.authPath,
       session.setupMode,
       skipSetupChoiceForEnterprise,
+      preconfiguredDictation,
     ]
   );
   const currentStepId = reconcileStepWithRoute(session.currentStepId, route);

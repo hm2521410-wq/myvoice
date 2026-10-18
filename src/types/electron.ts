@@ -1663,6 +1663,7 @@ declare global {
 
       // Dictionary operations
       getDictionary: () => Promise<string[]>;
+      importInitialDictionary?: () => Promise<{ status: string; count: number }>;
       /** Replaces the whole dictionary — omitted words are deleted. Prefer applyDictionaryChanges. */
       setDictionary: (words: string[]) => Promise<{ success: boolean }>;
       applyDictionaryChanges?: (changes: {
