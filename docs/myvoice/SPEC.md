@@ -231,3 +231,74 @@ inject/stub the opener in those tests, and add a guard so `openExternalUrl` refu
 anything when running under `node --test` (e.g. `process.env.NODE_TEST_CONTEXT` is set) and logs
 instead. Add a test proving the guard. Then grep the suite for other real side effects of the same
 kind (opening URLs/apps, writing to the real home) and list them in the report.
+
+---
+
+# Phase 3 (2026-10-18 evening) — make it usable on HM's PC
+
+All earlier rules apply (one commit per item, tests green except the 21 baseline files, i18n
+for every new UI string, no push, never commit `../dictionary/*`, `../eval/*` or keys).
+
+### 13. Cleanup model: OpenAI `gpt-5.6-luna`, reasoning effort `none`
+
+Claude compared the 12 inputs in `../eval/inputs.json` live (results: `../eval/comparison-1.md`):
+- `gpt-5-mini` is too slow (3–13 s, often over the 8 s budget), lowercases "Polaris", writes
+  `e^{-kx}` and `ρ u L / μ`.
+- `gemini-3.8-flash` (low) is good but sometimes fails to merge repeats ("通知が来ないんですよ" kept,
+  "木曜日って" repeated) and lowercased "polaris".
+- `gpt-5.6-luna` is the best: consistent spacing, merges repeats, ~1.0 s median with
+  `reasoning_effort: "none"` (Chat Completions accepted it; 0 reasoning tokens, same quality as
+  the default effort, which took 1–3 s). `gpt-6-luna` is similar but less consistent (spacing,
+  changed register once), so not chosen.
+
+Do:
+- `CLEANUP_MODELS.openai` → `gpt-5.6-luna`; cleanup requests to it send reasoning effort `none`
+  (Responses API: `reasoning: { effort: "none" }`; Chat Completions: `reasoning_effort: "none"`).
+  Use the existing family-constraint mechanism (`cleanupValue`) if it fits. If the API ever answers
+  400 for the effort value, retry once without it and log at debug level.
+- Order stays `openai,gemini,gemini-lite`.
+- A profile whose saved OpenAI cleanup model is exactly the old default `gpt-5-mini` moves to the new
+  default; a model the user picked by hand otherwise stays.
+- `scripts/myvoice/compare-cleanup.mjs` sends the same effort as the app.
+- Live check (key is in the user env var `OPENAI_API_KEY`; log only its length): run the
+  comparison script with the new default and report median latency; and one failover check with a
+  deliberately invalid OpenAI key in the child process env → Gemini answers, notification once.
+
+### 14. Never auto-update to upstream OpenWhispr
+
+`electron-builder.json` publishes to `OpenWhispr/openwhispr` and `src/updater.js` would replace
+this fork with an upstream release. Disable update checks/downloads in this fork completely
+(no network request to the update feed). Keep the change small; if the UI shows an update
+section, make it say updates are off (i18n), or hide it — whichever is the smaller change.
+
+### 15. First-run defaults for HM (production profile)
+
+Goal: after installing, HM only grants the microphone and learns the hotkey; everything else is
+already set. Use defaults that apply only when the setting has never been saved:
+- Speech-to-text: Soniox (`stt-rt-v5`) when `SONIOX_API_KEY` is available, language Japanese
+  (with the existing en hint), local fallback = whisper `turbo` with CUDA.
+- Cleanup on, using the item 13 chain.
+- Dictionary: if the dictionary is empty and env `MYVOICE_INITIAL_DICTIONARY` names a readable
+  file, import it once through the item 3 import path with the item 7 guards, then store a flag so
+  it never re-imports (even if HM later deletes words). No personal path in the code.
+- Onboarding: make sure the BYOK / no-account path completes without signing in to OpenWhispr.
+  Prefer pre-filled defaults over redesign. If onboarding forces a sign-in, make the smallest change
+  that allows skipping it.
+- Report (do not change unless it sends audio or text elsewhere): what the app contacts on startup
+  and during a dictation when no OpenWhispr account is used (openwhispr.com, analytics, etc.).
+- Report the default dictation hotkey on Windows and whether it conflicts with Aqua Voice if that
+  app is running (check its process / settings only; do not change Aqua Voice).
+
+### 16. Packaged Windows build and install
+
+- Build the unsigned NSIS installer with `electron-builder.unsigned-win.json` (x64).
+  Never run a `win-unpacked` left by a failed signed build.
+- Before installing, check whether an official OpenWhispr is already installed. If it is, stop and
+  report (do not uninstall it).
+- Install silently for the current user, set the user env var `MYVOICE_INITIAL_DICTIONARY` to
+  `C:\Users\hm252\myvoice\dictionary\initial_dictionary.json` (user scope), launch the installed app
+  once, and confirm from its logs/profile: Soniox selected, dictionary count (expect ~403),
+  cleanup model `gpt-5.6-luna`, CUDA whisper available, no update check, no uncaught errors.
+  Then quit it cleanly.
+- Report the installer path, installed exe path, profile path, and the exact steps HM still has
+  to do on first launch.
