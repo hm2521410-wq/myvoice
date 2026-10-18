@@ -1021,6 +1021,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   ),
 
   // Usage limit events (for showing UpgradePrompt in ControlPanel)
+  getSonioxBalance: () => ipcRenderer.invoke("soniox-balance"),
   showProviderNotice: (message) => ipcRenderer.send("myvoice-provider-notice", message),
   notifyLimitReached: (data) => ipcRenderer.send("limit-reached", data),
   onLimitReached: registerListener("limit-reached", (callback) => (_event, data) => callback(data)),

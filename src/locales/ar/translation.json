@@ -5101,6 +5101,10 @@
       "PROVIDER_NO_RESPONSE": "no response",
       "PROVIDER_ERROR": "provider error",
       "PROVIDER_MODEL_NOT_FOUND": "model unavailable"
-    }
+    },
+    "sonioxExhausted": "Soniox balance or quota is exhausted. Top up at console.soniox.com. Transcribing with local Whisper for now.",
+    "sonioxLocal": "Soniox is unavailable. Transcribing with local Whisper ({{reason}}).",
+    "sonioxRecovered": "Soniox transcription is working again.",
+    "sonioxLowBalance": "Soniox balance is below US$1. Top up at console.soniox.com."
   }
 }

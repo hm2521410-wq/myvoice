@@ -1,5 +1,6 @@
 const { SonioxStreaming } = require("./sonioxStreaming");
 const { ipcErrorFields } = require("./ipcErrorFields");
+const { fetchSonioxBalance } = require("./sonioxBalance");
 
 // Dictation only: no meeting registration and no socket held/billed while idle.
 function registerSonioxDictationIpc({ ipcMain, app, getToken, logger, createStreaming }) {
@@ -16,6 +17,9 @@ function registerSonioxDictationIpc({ ipcMain, app, getToken, logger, createStre
   };
   const failure = (error) => ({ success: false, ...ipcErrorFields(error) });
   ipcMain.handle("soniox-streaming-warmup", () => ({ success: true }));
+  ipcMain.handle("soniox-balance", () =>
+    fetchSonioxBalance({ key: process.env.SONIOX_ORG_API_KEY })
+  );
   ipcMain.handle("soniox-streaming-start", async (event, options = {}) => {
     if (starting) return { success: false, error: "Operation in progress" };
     if (options.mode !== "byok") return { success: false, error: "Soniox requires BYOK" };

@@ -141,7 +141,19 @@ class SonioxStreaming {
 
   handleMessage(message) {
     if (message.error_code || message.error_type) {
-      this.fail(providerHttpError({ ...errorContext, status: Number(message.error_code) || 500 }));
+      const type = message.error_type || "";
+      const status =
+        Number(message.error_code) ||
+        (/balance_exhausted|budget_exhausted/.test(type)
+          ? 402
+          : type === "unauthenticated"
+            ? 401
+            : type === "permission_denied"
+              ? 403
+              : type === "limit_exceeded"
+                ? 429
+                : 500);
+      this.fail(providerHttpError({ ...errorContext, status }));
       return;
     }
     let partial = "";

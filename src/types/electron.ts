@@ -2829,6 +2829,11 @@ declare global {
 
       // Usage limit events
       showProviderNotice?: (message: string) => void;
+      getSonioxBalance?: () => Promise<{
+        success: boolean;
+        balanceUsd?: number;
+        invoiceBilling?: boolean;
+      }>;
       notifyLimitReached?: (data: { wordsUsed: number; limit: number }) => void;
       onLimitReached?: (
         callback: (data: { wordsUsed: number; limit: number }) => void

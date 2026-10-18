@@ -107,6 +107,114 @@ test("Soniox refuses incomplete finalization and retains the recording without p
   assert.deepEqual(published, []);
 });
 
+test("Soniox failed finalization transcribes the same retained audio locally and delivers it", async (t) => {
+  const AudioManager = await loadManagerClass(t);
+  globalThis.window.dispatchEvent = () => true;
+  const { manager } = createFinalizingManager(AudioManager);
+  const audio = new Blob(["same recording"], { type: "audio/webm" });
+  const delivered = [];
+  manager.getStreamingProviderName = () => "soniox";
+  manager.getStreamingProvider = () => ({
+    finalizeAcknowledged: true, requireAcknowledgedFinal: true,
+    finalize: async () => ({ success: false, code: "PROVIDER_QUOTA_EXHAUSTED" }),
+    stop: async () => ({ success: false }),
+  });
+  manager.mergeRecordedSegments = async () => audio;
+  manager.streamingFinalText = "incomplete stream must be discarded";
+  manager.transcribeSonioxFallback = async (received) => {
+    assert.equal(received, audio);
+    assert.equal(manager.lastAudioBlob, audio);
+    return { success: true, text: "local cleaned result", rawText: "local raw", source: "local" };
+  };
+  manager.onTranscriptionComplete = (result) => delivered.push(result);
+  await manager.stopStreamingRecording();
+  assert.equal(delivered.length, 1);
+  assert.equal(delivered[0].text, "local cleaned result");
+});
+
+test("Soniox local fallback uses GGML turbo with auto language and the same audio", async (t) => {
+  const AudioManager = await loadManagerClass(t);
+  const manager = Object.create(AudioManager.prototype);
+  const audio = new Blob(["same audio"]);
+  manager.processWithLocalWhisper = async (blob, model, metadata) => {
+    assert.equal(blob, audio);
+    assert.equal(model, "turbo");
+    assert.equal(metadata.languageAuto, true);
+    return { success: true, text: "result" };
+  };
+  assert.equal((await manager.transcribeSonioxFallback(audio)).text, "result");
+});
+
+test("Soniox socket failures keep opening audio, use local fallback, and retry after quota cooldown", async (t) => {
+  const AudioManager = await loadManagerClass(t);
+  globalThis.window.dispatchEvent = () => true;
+  installCapture(t);
+  const { SonioxStreaming } = require("../../src/helpers/sonioxStreaming");
+  const WebSocket = require("ws");
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  await once(server, "listening");
+  let status = 402;
+  let connections = 0;
+  server.on("connection", (socket) => {
+    connections++;
+    socket.once("message", () => {
+      if (status === 0) socket.terminate();
+      else socket.send(JSON.stringify({ error_code: status }));
+    });
+  });
+  t.after(async () => {
+    for (const socket of server.clients) socket.terminate();
+    await new Promise((resolve) => server.close(resolve));
+  });
+  let now = 0;
+  const notices = [];
+  const { SonioxFailover } = require("../../src/helpers/sonioxFailover.js");
+  const state = new SonioxFailover({ now: () => now, notify: (key) => notices.push(key) });
+  // A separate dictation for each failure, keeping the real socket adapter.
+  for (const [index, nextStatus] of [402, 402, 401, 500, 0].entries()) {
+    if (index === 2) now = 30 * 60_000;
+    status = nextStatus;
+    const adapter = new SonioxStreaming({
+      createSocket: () => new WebSocket(`ws://127.0.0.1:${server.address().port}`),
+    });
+    let failed;
+    const error = new Promise((resolve) => { failed = resolve; });
+    const provider = startingOrukeetProvider({
+      requireAcknowledgedFinal: true,
+      onError: (listener) => {
+        adapter.onError = (failure) => { listener(failure); failed(); };
+        return () => {};
+      },
+      start: async () => {
+        await adapter.connect({ token: "mock-key" });
+        await error;
+        return { success: false, code: adapter.failure.code };
+      },
+      finalize: async () => ({ success: false }),
+      stop: async () => { await adapter.disconnect(); return { success: false }; },
+    });
+    const { manager, errors, completions } = createStartingManager(AudioManager, {
+      providerName: "soniox", provider,
+    });
+    manager._sonioxFailover = state;
+    manager.transcribeSonioxFallback = async (blob) => {
+      assert.equal(blob, manager.lastAudioBlob);
+      assert.equal(await blob.text(), "opening words");
+      return { text: "local result", rawText: "local raw", source: "local" };
+    };
+    assert.equal(await manager.startStreamingRecording(), true);
+    await manager.stopStreamingRecording();
+    assert.equal(completions[0].text, "local result");
+    assert.deepEqual(errors, []);
+    if (index < 2) {
+      assert.equal(connections, 1);
+      assert.deepEqual(notices, ["sonioxExhausted"]);
+    }
+  }
+  assert.equal(connections, 4);
+  assert.deepEqual([...notices], ["sonioxExhausted", "sonioxLocal"]);
+});
+
 for (const [provider, model] of [
   ["openai", "gpt-5-nano"],
   ["gemini", "gemini-3.5-flash-lite"],

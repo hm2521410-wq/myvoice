@@ -4979,6 +4979,10 @@
       "PROVIDER_NO_RESPONSE": "応答がありません",
       "PROVIDER_ERROR": "サービスのエラー",
       "PROVIDER_MODEL_NOT_FOUND": "モデルが利用できません"
-    }
+    },
+    "sonioxExhausted": "Soniox の残高がなくなりました。console.soniox.com でチャージしてください。いまはローカルの Whisper で文字起こししています。",
+    "sonioxLocal": "Soniox に接続できないため、ローカルの Whisper で文字起こしします（理由：{{reason}}）。",
+    "sonioxRecovered": "Soniox での文字起こしが再び使えるようになりました。",
+    "sonioxLowBalance": "Soniox の残高が 1 ドル未満になりました。console.soniox.com でチャージしてください。"
   }
 }

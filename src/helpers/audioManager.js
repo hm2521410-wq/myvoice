@@ -1,4 +1,7 @@
 import { usesCleanupFailover } from "./cleanupFailover";
+import { SonioxFailover } from "./sonioxFailover";
+import { providerNotice } from "../utils/providerNotice";
+import i18n from "../i18n";
 import ReasoningService from "../services/ReasoningService";
 import {
   EMPTY_OUTPUT_MESSAGE_KEY,
@@ -2340,7 +2343,9 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       // fallback and is what history and any cloud retry receive.
       const source = metadata.rawWav ?? audioBlob;
       const arrayBuffer = await source.arrayBuffer();
-      const language = getBaseLanguageCode(this.getEffectiveSttLanguage(getSettings()));
+      const language = metadata.languageAuto
+        ? ""
+        : getBaseLanguageCode(this.getEffectiveSttLanguage(getSettings()));
       const options = { model };
       if (language) {
         options.language = language;
@@ -4961,10 +4966,55 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     for (const resolve of this._streamingStartSettlementWaiters.splice(0)) resolve();
   }
 
+  sonioxFailoverState() {
+    this._sonioxFailover ||= new SonioxFailover({
+      notify: (key, params = {}) => {
+        providerNotice(key, {
+          reason: String(
+            i18n.t(`myvoice.reasons.${params.reasonCode || PROVIDER_ERROR_CODES.UNREACHABLE}`)
+          ),
+        });
+      },
+    });
+    return this._sonioxFailover;
+  }
+
+  checkSonioxBalance() {
+    if (Date.now() < (this._sonioxBalanceNextCheck || 0)) return;
+    this._sonioxBalanceNextCheck = Date.now() + 5 * 60_000;
+    window.electronAPI
+      ?.getSonioxBalance?.()
+      .then((result) => this.sonioxFailoverState().balance(result))
+      .catch(() => {});
+  }
+
+  async transcribeSonioxFallback(audioBlob, metadata = {}, wasCancelled = neverCancelled) {
+    if (
+      !isTranscriptionSelectionAllowed(usePolicyStore.getState(), {
+        mode: "local",
+        provider: "whisper",
+      })
+    ) {
+      throw new Error("Local transcription is blocked by workspace policy");
+    }
+    return this.processWithLocalWhisper(
+      audioBlob,
+      "turbo",
+      { ...metadata, languageAuto: true },
+      wasCancelled
+    );
+  }
+
   // Turns a failed dictation-realtime-start result into a batch fallback or
   // the error the user must see.
   classifyStreamingStartResult(res, { useLocalWhisper }) {
     if (res.success) return res;
+    if (this.getActiveStreamingProviderName() === "soniox" && !res.code?.startsWith("POLICY_")) {
+      this.sonioxFailoverState().failed(res);
+      this._sonioxFailure = res;
+      this.streamingFallbackReason = "soniox_unavailable";
+      return { needsFallback: true };
+    }
     if (res.code === "NO_API") return { needsFallback: true };
     if (res.code === "NETWORK_ERROR" && useLocalWhisper) {
       this.onError?.({
@@ -5056,6 +5106,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       this._streamingSessionGeneration = sessionId;
       this.streamingFallbackReason = null;
       this._streamingFailoverReason = null;
+      this._sonioxFailure = null;
       this._streamingSpeechGateState = createLocalSpeechGateState();
       this._activeStreamingSessionId = sessionId;
       providerName = this.getStreamingProviderName();
@@ -5132,10 +5183,11 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       // to; stop finishes that recorder before a refused commit can arrive.
       const failsOver =
         Boolean(this.streamingFallbackRecorder) &&
-        isManagedOrukeetStream({
-          providerName,
-          cloudTranscriptionMode: getSettings().cloudTranscriptionMode,
-        });
+        (providerName === "soniox" ||
+          isManagedOrukeetStream({
+            providerName,
+            cloudTranscriptionMode: getSettings().cloudTranscriptionMode,
+          }));
 
       this.streamingProcessor.port.onmessage = (event) => {
         // The worklet posts its remaining PCM followed by a "flushed" sentinel
@@ -5194,6 +5246,10 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         // rather than cutting the user off behind an error.
         if (failsOver) {
           this._streamingFailoverReason ??= "stream_no_final";
+          if (providerName === "soniox") {
+            this._sonioxFailure = error;
+            this.sonioxFailoverState().failed(error);
+          }
           return;
         }
         this.onError?.({
@@ -5241,16 +5297,19 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       const result = await withSessionRefresh(async () => {
         const streamingSettings = getSettings();
         const { useLocalWhisper } = streamingSettings;
-        const res = await provider.start(
-          buildStreamingSessionOptions({
-            providerName,
-            settings: streamingSettings,
-            language: this.getEffectiveSttLanguage(streamingSettings),
-            keyterms: this.getKeyterms(),
-            voiceAgentRequested: this.voiceAgentRequested,
-            pipelineOptions: this._activePipelineOptions,
-          })
-        );
+        const res =
+          providerName === "soniox" && this.sonioxFailoverState().coolingDown
+            ? { success: false, code: PROVIDER_ERROR_CODES.QUOTA_EXHAUSTED }
+            : await provider.start(
+                buildStreamingSessionOptions({
+                  providerName,
+                  settings: streamingSettings,
+                  language: this.getEffectiveSttLanguage(streamingSettings),
+                  keyterms: this.getKeyterms(),
+                  voiceAgentRequested: this.voiceAgentRequested,
+                  pipelineOptions: this._activePipelineOptions,
+                })
+              );
 
         return this.classifyStreamingStartResult(res, { useLocalWhisper });
       });
@@ -5258,15 +5317,15 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       this._settleStreamingStart();
       if (startWasCancelled()) return false;
 
-      // A managed Orukeet start failure (refused socket, account cap, outage)
+      // A Soniox or managed Orukeet start failure
       // keeps this capture: the fallback recorder has held the audio since the
       // mic opened, and reopening the mic for a batch recording would lose it.
       if (result.needsFallback && this.streamingFallbackReason && this.streamingFallbackRecorder) {
         this._streamingFailoverReason = this.streamingFallbackReason;
         this.streamingFallbackReason = null;
         logger.info(
-          "Managed Orukeet unavailable, recording for the Cloud upload",
-          { reason: this._streamingFailoverReason },
+          "Streaming unavailable, keeping capture for fallback transcription",
+          { provider: providerName, reason: this._streamingFailoverReason },
           "streaming"
         );
         if (this.stopRequestedDuringStreamingStart) {
@@ -5277,6 +5336,9 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       }
 
       if (result.needsFallback) {
+        if (providerName === "soniox") {
+          throw new Error("Cannot retain the recording for local Whisper fallback");
+        }
         this.isRecording = false;
         this.recordingStartTime = null;
         this.stopRequestedDuringStreamingStart = false;
@@ -5707,7 +5769,23 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     });
     const tTerminate = performance.now();
 
-    if (provider.requireAcknowledgedFinal && (!finalAcknowledged || !stopResult?.success)) {
+    const sonioxFailed =
+      providerName === "soniox" &&
+      (!finalAcknowledged || !stopResult?.success || Boolean(this._streamingFailoverReason));
+    if (sonioxFailed) {
+      this._streamingFailoverReason ||= "soniox_unavailable";
+      const failure = this._sonioxFailure || finalizationFailure || stopResult || {};
+      this.sonioxFailoverState().failed(failure);
+    }
+    if (providerName === "soniox" && !sonioxFailed) {
+      this.sonioxFailoverState().recovered();
+      this.checkSonioxBalance();
+    }
+    if (
+      provider.requireAcknowledgedFinal &&
+      (providerName !== "soniox" || !fallbackBlob?.size) &&
+      (!finalAcknowledged || !stopResult?.success)
+    ) {
       const error = errorFromIpcResult(finalizationFailure || stopResult);
       this.cleanupStreamingListeners(sessionId);
       this.onError?.({
@@ -5725,12 +5803,12 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     finalText =
       (provider.preferStopTranscript && stopResult?.text) || this.streamingFinalText || "";
 
-    if (!finalText && this.streamingPartialText) {
+    if (!finalText && this.streamingPartialText && !sonioxFailed) {
       finalText = this.streamingPartialText;
       logger.debug("Using partial text as fallback", { textLength: finalText.length }, "streaming");
     }
 
-    if (!finalText && stopResult?.text) {
+    if (!finalText && stopResult?.text && !sonioxFailed) {
       finalText = stopResult.text;
       logger.debug(
         "Using disconnect result text as fallback",
@@ -5739,6 +5817,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       );
     }
 
+    if (sonioxFailed) finalText = "";
     this.cleanupStreamingListeners(sessionId);
     if (wasCancelled()) return true;
 
@@ -6080,10 +6159,12 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     };
     if (
       !finalText &&
-      (failoverReason ? !failoverSilent : !finalAcknowledged && durationSeconds > 2) &&
+      ((providerName === "soniox" && sonioxFailed) ||
+        (failoverReason ? !failoverSilent : !finalAcknowledged && durationSeconds > 2)) &&
       fallbackBlob?.size > 0
     ) {
-      const target = resolveStreamingFallbackTarget(getSettings());
+      const target =
+        providerName === "soniox" ? "local" : resolveStreamingFallbackTarget(getSettings());
       if (target === "skip") {
         logger.warn(
           "Skipping batch fallback: OpenWhispr Cloud session signed out",
@@ -6100,23 +6181,25 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         try {
           // Cloud records usage server-side via /api/transcribe; BYOK has no metering.
           const batchResult =
-            target === "cloud"
-              ? await this.processWithOpenWhisprCloud(
-                  fallbackBlob,
-                  {
-                    durationSeconds,
-                    analyticsOccurredAt: analyticsOccurredAt.toISOString(),
-                    // The tag feeds the Orukeet rollout's fallback rate; other
-                    // providers still fall back, just untagged. Only managed
-                    // Orukeet fails over, and its reason outlives the cached
-                    // config a refused start drops.
-                    ...(failoverReason || isOrukeetStream
-                      ? { streamingFallbackReason: failoverReason || "stream_no_final" }
-                      : {}),
-                  },
-                  wasCancelled
-                )
-              : await this.processWithOpenAIAPI(fallbackBlob, { durationSeconds }, wasCancelled);
+            target === "local"
+              ? await this.transcribeSonioxFallback(fallbackBlob, { durationSeconds }, wasCancelled)
+              : target === "cloud"
+                ? await this.processWithOpenWhisprCloud(
+                    fallbackBlob,
+                    {
+                      durationSeconds,
+                      analyticsOccurredAt: analyticsOccurredAt.toISOString(),
+                      // The tag feeds the Orukeet rollout's fallback rate; other
+                      // providers still fall back, just untagged. Only managed
+                      // Orukeet fails over, and its reason outlives the cached
+                      // config a refused start drops.
+                      ...(failoverReason || isOrukeetStream
+                        ? { streamingFallbackReason: failoverReason || "stream_no_final" }
+                        : {}),
+                    },
+                    wasCancelled
+                  )
+                : await this.processWithOpenAIAPI(fallbackBlob, { durationSeconds }, wasCancelled);
           if (wasCancelled()) return true;
           if (batchResult?.text) {
             finalText = batchResult.text;
