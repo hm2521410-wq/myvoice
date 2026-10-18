@@ -14,6 +14,8 @@
 // sides are updated).
 
 export const RETIRED_DEFAULT_PROMPT_HASHES = new Set([
+  // Japanese cleanup before math notation and number-spacing guidance.
+  "9d165568b17d6ba4dc32674f629248f8d12d351f48c551b00bd597da5833cc70",
   // Japanese cleanup default replaced by the myvoice prompt.
   "fd8903a8ae80ab6baca57217b7505777378e4a2f7b15f31274deb4b52fcb0b8d",
   //    65ch 28ac9b59 ReasoningService.ts DEFAULT_PROMPTS.regular (+24 more)
@@ -106,7 +108,7 @@ export const CURRENT_DEFAULT_PROMPT_HASHES = {
   "it/cleanupPrompt": "cdc5472ffa032e9cb508fa8e25acb7f64d29840e0a248e7d97d90f6f6b9fc6f0",
   "it/fullPrompt": "9312644f8de56d874e0de9e18d610a3ed6afd0ca1b31411f02d021e012fee601",
   "it/translatePrompt": "6c44f9899ddbd9f0cb0b925f4763408548839d8e2aee404cf23e4a5f7d966e5c",
-  "ja/cleanupPrompt": "9d165568b17d6ba4dc32674f629248f8d12d351f48c551b00bd597da5833cc70",
+  "ja/cleanupPrompt": "46592a59a06f5512f246d1989d397f5501f4f989be23115c0ec1fbb27f883472",
   "ja/fullPrompt": "9312644f8de56d874e0de9e18d610a3ed6afd0ca1b31411f02d021e012fee601",
   "ja/translatePrompt": "f8835cda69a81c7979a59c2770eb0377cc30979855fee1f84b0f876fd6d99e29",
   "pt/cleanupPrompt": "2de91bc76da3682dc819297616966d1e90ba511ca8fcb5232691710e712da619",
