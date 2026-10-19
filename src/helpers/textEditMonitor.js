@@ -90,6 +90,8 @@ class TextEditMonitor extends EventEmitter {
     this._lastValue = null;
     this._stdoutBuffer = "";
     this._initialFieldValue = null;
+    this._typedOnly = false;
+    this._typedFragment = null;
     this.lastTargetPid = null;
     this._captureTargetPromise = null;
     this._lastCaptureAt = 0;
@@ -408,6 +410,7 @@ class TextEditMonitor extends EventEmitter {
   startMonitoring(originalText, timeoutMs = 30000, options = {}) {
     this.stopMonitoring();
     this.currentOriginalText = originalText;
+    this.emit("monitoring-started");
 
     if (process.platform === "darwin") {
       const resolved = this.resolveBinary();
@@ -486,6 +489,8 @@ class TextEditMonitor extends EventEmitter {
 
   stopMonitoring() {
     const wasMonitoring = this.currentOriginalText !== null;
+    this._flushTypedFragment();
+    this._typedOnly = false;
     this._initialFieldValue = null;
     if (this.timeout) {
       clearTimeout(this.timeout);
@@ -536,6 +541,12 @@ class TextEditMonitor extends EventEmitter {
       return;
     }
 
+    if (this._typedOnly) {
+      if (newFieldValue.trim()) this._typedFragment = newFieldValue;
+      else this._flushTypedFragment();
+      return;
+    }
+
     // UIA reports the whole control. Fence corrections to the span actually
     // pasted, using unchanged surrounding text from the initial snapshot.
     if (this._initialFieldValue !== null) {
@@ -565,11 +576,13 @@ class TextEditMonitor extends EventEmitter {
 
   _handleProcessLine(line) {
     if (line.startsWith("INITIAL_VALUE_B64:")) {
-      this._initialFieldValue = this._decodeBase64Payload(line.slice("INITIAL_VALUE_B64:".length));
+      this._setInitialFieldValue(
+        this._decodeBase64Payload(line.slice("INITIAL_VALUE_B64:".length))
+      );
       return;
     }
     if (line.startsWith("INITIAL_VALUE:")) {
-      this._initialFieldValue = line.slice("INITIAL_VALUE:".length);
+      this._setInitialFieldValue(line.slice("INITIAL_VALUE:".length));
       return;
     }
     if (line.startsWith("CHANGED_B64:")) {
@@ -588,6 +601,22 @@ class TextEditMonitor extends EventEmitter {
     if (line === "NO_ELEMENT" || line === "NO_VALUE") {
       debugLogger.debug("[TextEditMonitor] No target element", { status: line });
       this.stopMonitoring();
+    }
+  }
+
+  _setInitialFieldValue(value) {
+    this._initialFieldValue = value;
+    this._typedOnly =
+      typeof value === "string" &&
+      typeof this.currentOriginalText === "string" &&
+      (!value.trim() || !value.includes(this.currentOriginalText));
+  }
+
+  _flushTypedFragment() {
+    const fragment = this._typedFragment;
+    this._typedFragment = null;
+    if (fragment && this.currentOriginalText !== null) {
+      this.emit("text-typed", { originalText: this.currentOriginalText, fragment });
     }
   }
 

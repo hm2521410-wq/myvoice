@@ -7,6 +7,7 @@ const { EventEmitter } = require("node:events");
 const handlersPath = require.resolve("../../src/helpers/ipcHandlers");
 const originalLoad = Module._load;
 const broadcasts = [];
+let httpCall;
 Module._load = function (request, parent, isMain) {
   if (parent?.filename === handlersPath) {
     if (request === "./windowBroadcast") {
@@ -16,8 +17,12 @@ Module._load = function (request, parent, isMain) {
     if (request === "./cloudChunkPolicy") {
       return { createUploadSlots: () => ({}), createTeardownGate: () => () => false };
     }
-    if (request.startsWith(".") && request !== "../utils/correctionLearner") return {};
-    if (request === "electron") return {};
+    if (
+      request.startsWith(".") &&
+      !["../utils/correctionLearner", "./typedCorrectionJudge"].includes(request)
+    )
+      return {};
+    if (request === "electron") return { net: { fetch: (...args) => httpCall(...args) } };
   }
   return originalLoad.call(this, request, parent, isMain);
 };
@@ -65,10 +70,10 @@ test("a cleared or whitespace-only field flushes the pending correction once", (
   assert.equal(handler._autoLearnLatestData, null);
   edit("");
   assert.equal(saves.length, 1);
-  assert.deepEqual(broadcasts.map(([channel]) => channel), [
-    "dictionary-updated",
-    "corrections-learned",
-  ]);
+  assert.deepEqual(
+    broadcasts.map(([channel]) => channel),
+    ["dictionary-updated", "corrections-learned"]
+  );
 });
 
 test("monitor stop flushes the latest candidate and cancels its debounce", (t) => {
@@ -101,4 +106,55 @@ test("cleanup removes the stop listener and cancels pending work", (t) => {
   assert.equal(handler.textEditMonitor.listenerCount("text-edited"), 0);
   assert.equal(handler.textEditMonitor.listenerCount("monitoring-stopped"), 0);
   assert.equal(handler._autoLearnLatestData, null);
+  assert.equal(handler.textEditMonitor.listenerCount("text-typed"), 0);
+  assert.equal(handler.textEditMonitor.listenerCount("monitoring-started"), 0);
+});
+
+test("typed terminal corrections use the learned save, broadcast and toast path", async (t) => {
+  const previous = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = "unit-test-key";
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previous;
+  });
+  const { handler, saves } = setup(t);
+  const verdicts = [
+    { replaced: "制定", term: "整定" },
+    { replaced: "ひまい", term: "納品前" },
+    { replaced: "", term: "" },
+  ];
+  let calls = 0;
+  httpCall = async () => {
+    calls++;
+    return {
+      ok: true,
+      json: async () => ({
+        output: [
+          {
+            type: "message",
+            content: [{ type: "output_text", text: JSON.stringify(verdicts.shift()) }],
+          },
+        ],
+      }),
+    };
+  };
+  const originalText = "制定時間とひまいの確認をお願いします。";
+  await handler._textTypedHandler({ originalText, fragment: "整定" });
+  await handler._textTypedHandler({ originalText, fragment: "と納品前" });
+  await handler._textTypedHandler({ originalText, fragment: "含んでいます" });
+  await handler._textTypedHandler({ originalText, fragment: "別単語" });
+  assert.equal(calls, 3);
+  assert.deepEqual(saves, [
+    { add: ["整定"], source: "learned" },
+    { add: ["納品前"], source: "learned" },
+  ]);
+  assert.deepEqual(
+    broadcasts.map(([channel]) => channel),
+    ["dictionary-updated", "corrections-learned", "dictionary-updated", "corrections-learned"]
+  );
+  handler.textEditMonitor.emit("monitoring-started");
+  assert.equal(handler._autoLearnTypedSession.judged, 0);
+  handler._autoLearnEnabled = false;
+  await handler._textTypedHandler({ originalText, fragment: "他単語" });
+  assert.equal(calls, 3);
 });

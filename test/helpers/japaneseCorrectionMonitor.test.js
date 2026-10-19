@@ -104,3 +104,45 @@ test("child close flushes after final stdout and an old child's close cannot sto
   assert.equal(monitor.currentOriginalText, "next");
   monitor.stopMonitoring();
 });
+
+test("typed-only snapshots coalesce IME composition until clear or session end", () => {
+  for (const initial of ["", " \t", "unrelated helper value"]) {
+    const monitor = new TextEditMonitor();
+    monitor.currentOriginalText = "制定時間とひまいの確認をお願いします。";
+    const typed = [];
+    const edited = [];
+    monitor.on("text-typed", (event) => typed.push(event));
+    monitor.on("text-edited", (event) => edited.push(event));
+    monitor._handleProcessLine("INITIAL_VALUE:" + initial);
+    for (const value of [
+      "せ",
+      "せいて",
+      "整定",
+      "",
+      "",
+      "ｔ",
+      "と",
+      "とのう",
+      "とのうひんま",
+      "と納品前",
+      "",
+    ]) {
+      monitor._handleProcessLine("CHANGED_B64:" + Buffer.from(value).toString("base64"));
+    }
+    assert.deepEqual(
+      typed.map((event) => event.fragment),
+      ["整定", "と納品前"]
+    );
+    monitor._handleProcessLine("CHANGED:最後の単語");
+    monitor.stopMonitoring();
+    monitor.stopMonitoring();
+    assert.deepEqual(
+      typed.map((event) => event.fragment),
+      ["整定", "と納品前", "最後の単語"]
+    );
+    assert.equal(edited.length, 0);
+    assert.ok(
+      typed.every((event) => event.originalText === "制定時間とひまいの確認をお願いします。")
+    );
+  }
+});

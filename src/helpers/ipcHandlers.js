@@ -17,6 +17,7 @@ const { isRestorablePasteTarget } = require("./windowsPasteTarget");
 const crypto = require("crypto");
 const debugLogger = require("./debugLogger");
 const { createInitialDictionaryImporter } = require("./initialDictionary");
+const { judgeTypedCorrection, isTypedCorrectionCandidate } = require("./typedCorrectionJudge");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
 const { PARAKEET_UNSUPPORTED_OS_CODE } = require("./parakeetCapability");
 const { getModelType, isSherpaLocalProvider } = require("./parakeetModelInfo");
@@ -1282,6 +1283,11 @@ class IPCHandlers {
       this.textEditMonitor.removeListener("monitoring-stopped", this._textMonitorStoppedHandler);
       this._textMonitorStoppedHandler = null;
     }
+    if (this.textEditMonitor && this._textTypedHandler) {
+      this.textEditMonitor.removeListener("text-typed", this._textTypedHandler);
+      this.textEditMonitor.removeListener("monitoring-started", this._textMonitorStartedHandler);
+    }
+    this._autoLearnTypedSession = null;
   }
 
   async _logDetectedGpus() {
@@ -1371,6 +1377,43 @@ class IPCHandlers {
     this.textEditMonitor.on("text-edited", this._textEditHandler);
     this._textMonitorStoppedHandler = () => this._processCorrections();
     this.textEditMonitor.on("monitoring-stopped", this._textMonitorStoppedHandler);
+    this._textMonitorStartedHandler = () => {
+      this._autoLearnTypedSession = { judged: 0 };
+    };
+    this._textMonitorStartedHandler();
+    this._textTypedHandler = (data) => this._processTypedCorrection(data);
+    this.textEditMonitor.on("monitoring-started", this._textMonitorStartedHandler);
+    this.textEditMonitor.on("text-typed", this._textTypedHandler);
+  }
+
+  async _processTypedCorrection(data) {
+    if (!this._autoLearnEnabled || !this._autoLearnTypedSession) return;
+    const { originalText, fragment } = data || {};
+    const dictionary = this._getDictionarySafe();
+    if (!isTypedCorrectionCandidate(originalText, fragment, dictionary)) return;
+    const session = this._autoLearnTypedSession;
+    if (session.judged >= 3) {
+      debugLogger.debug("[AutoLearn] Typed fragment limit reached");
+      return;
+    }
+    session.judged++;
+    try {
+      const term = await judgeTypedCorrection({
+        originalText,
+        fragment,
+        dictionary,
+        fetch: (...args) => net.fetch(...args),
+        log: (...args) => debugLogger.debug(...args),
+      });
+      // The setting, lifecycle and dictionary may change while HTTP is pending.
+      if (!this._autoLearnEnabled || !this._autoLearnTypedSession || !term) return;
+      const known = this._getDictionarySafe().some(
+        (word) => word.toLowerCase() === term.toLowerCase()
+      );
+      if (!known) this._saveLearnedCorrections([term]);
+    } catch {
+      debugLogger.debug("[AutoLearn] Typed correction processing failed, skipping");
+    }
   }
 
   _processCorrections() {
@@ -1396,28 +1439,29 @@ class IPCHandlers {
       });
 
       if (corrections.length > 0) {
-        const saveResult = this.databaseManager.applyDictionaryChanges(
-          { add: corrections },
-          "learned"
-        );
-
-        if (saveResult?.success === false) {
-          debugLogger.debug("[AutoLearn] Failed to save dictionary", { error: saveResult.error });
-          return;
-        }
-
-        // Broadcast the post-save normalized list, not the raw input (which
-        // still has case-variant dupes), so renderers don't flash ghost rows.
-        broadcastToWindows("dictionary-updated", this.databaseManager.getDictionary());
-
-        // Show the overlay so the toast is visible (it may have been hidden after dictation)
-        this.windowManager.showDictationPanel();
-        broadcastToWindows("corrections-learned", corrections);
-        debugLogger.debug("[AutoLearn] Saved corrections", { corrections });
+        this._saveLearnedCorrections(corrections);
       }
     } catch (error) {
       debugLogger.debug("[AutoLearn] Error processing corrections", { error: error.message });
     }
+  }
+
+  _saveLearnedCorrections(corrections) {
+    const saveResult = this.databaseManager.applyDictionaryChanges({ add: corrections }, "learned");
+
+    if (saveResult?.success === false) {
+      debugLogger.debug("[AutoLearn] Failed to save dictionary", { error: saveResult.error });
+      return;
+    }
+
+    // Broadcast the post-save normalized list, not the raw input (which
+    // still has case-variant dupes), so renderers don't flash ghost rows.
+    broadcastToWindows("dictionary-updated", this.databaseManager.getDictionary());
+
+    // Show the overlay so the toast is visible (it may have been hidden after dictation)
+    this.windowManager.showDictationPanel();
+    broadcastToWindows("corrections-learned", corrections);
+    debugLogger.debug("[AutoLearn] Saved corrections", { corrections });
   }
 
   _whisperGpuFailedBackends() {
