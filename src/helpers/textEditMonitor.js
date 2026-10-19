@@ -559,10 +559,15 @@ class TextEditMonitor extends EventEmitter {
           !newFieldValue.endsWith(suffix) ||
           newFieldValue.length < prefix.length + suffix.length
         ) {
-          debugLogger.debug("[TextEditMonitor] Edit outside the pasted span, skipping");
-          return;
+          const anchoredSpan = this._extractAnchoredSpan(newFieldValue, prefix, suffix);
+          if (anchoredSpan === null) {
+            debugLogger.debug("[TextEditMonitor] Edit outside the pasted span, skipping");
+            return;
+          }
+          newFieldValue = anchoredSpan;
+        } else {
+          newFieldValue = newFieldValue.slice(prefix.length, suffix ? -suffix.length : undefined);
         }
-        newFieldValue = newFieldValue.slice(prefix.length, suffix ? -suffix.length : undefined);
       }
     }
     debugLogger.debug("[TextEditMonitor] Text changed", {
@@ -572,6 +577,25 @@ class TextEditMonitor extends EventEmitter {
       originalText: this.currentOriginalText,
       newFieldValue,
     });
+  }
+
+  _extractAnchoredSpan(value, prefix, suffix) {
+    // Only nearby context must survive edits elsewhere in a whole-document
+    // control. Ignore boundary whitespace that an input may trim after paste.
+    const before = [...prefix].slice(-24).join("").trim();
+    const after = [...suffix].slice(0, 24).join("").trim();
+    let start = 0;
+    if (before) {
+      const index = value.indexOf(before);
+      if (index === -1 || value.indexOf(before, index + 1) !== -1) return null;
+      start = index + before.length;
+    }
+    let end = value.length;
+    if (after) {
+      end = value.indexOf(after, start);
+      if (end === -1 || value.indexOf(after, end + 1) !== -1) return null;
+    }
+    return value.slice(start, end).trim();
   }
 
   _handleProcessLine(line) {

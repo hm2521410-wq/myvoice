@@ -146,3 +146,61 @@ test("typed-only snapshots coalesce IME composition until clear or session end",
     );
   }
 });
+
+test("whole-document anchors retain the pasted edit despite changes before and after it", () => {
+  const monitor = new TextEditMonitor();
+  const original = "この性的な情報を確認します。";
+  const edited = "この静的な情報を確認します。";
+  const before = "前の段落はもともとの文章です。ここは十分に長い直前の文脈として残る部分です。";
+  const after =
+    "文書の後半へ続く変更されない独自の文脈を十分な長さで置きます。後の段落はもともとの文章です。";
+  monitor.currentOriginalText = original;
+  monitor._setInitialFieldValue(before + original + after);
+  const events = [];
+  monitor.on("text-edited", (event) => events.push(event));
+  monitor._emitTextEdited(
+    before.replace("前の段落", "修正済みの前の段落") +
+      edited +
+      after.replace("後の段落", "修正済みの後の段落")
+  );
+  assert.deepEqual(events, [{ originalText: original, newFieldValue: edited }]);
+  assert.deepEqual(extractCorrections(original, events[0].newFieldValue, []), ["静的"]);
+  monitor.stopMonitoring();
+});
+
+test("trimmed leading newline and whitespace at anchor edges do not discard the correction", () => {
+  for (const [prefix, suffix, newPrefix, newSuffix] of [
+    ["\n", "", "", ""],
+    ["\n前の段落。 \n", "\n 後の段落。 \n", "前の段落。", "後の段落。"],
+    ["", "\n", "", ""],
+  ]) {
+    const monitor = new TextEditMonitor();
+    const originalText = "この性的な情報を確認します。";
+    const newFieldValue = "この静的な情報を確認します。";
+    monitor.currentOriginalText = originalText;
+    monitor._setInitialFieldValue(prefix + originalText + suffix);
+    const events = [];
+    monitor.on("text-edited", (event) => events.push(event));
+    monitor._emitTextEdited(newPrefix + newFieldValue + newSuffix);
+    assert.deepEqual(events, [{ originalText, newFieldValue }]);
+    monitor.stopMonitoring();
+  }
+});
+
+test("missing, overlapping or repeated document anchors are skipped", () => {
+  const monitor = new TextEditMonitor();
+  monitor.currentOriginalText = "この性的な情報を確認します。";
+  monitor._setInitialFieldValue("前の文脈。" + monitor.currentOriginalText + "後の文脈。");
+  const events = [];
+  monitor.on("text-edited", (event) => events.push(event));
+  for (const value of [
+    "別の文脈。この静的な情報を確認します。後の文脈。追記",
+    "前の文脈。前の文脈。この静的な情報を確認します。後の文脈。追記",
+    "前の文脈。この静的な情報を確認します。後の文脈。後の文脈。追記",
+    "後の文脈。前の文脈。この静的な情報を確認します。",
+  ])
+    monitor._emitTextEdited(value);
+  assert.equal(events.length, 0);
+  assert.equal(monitor._extractAnchoredSpan("aaaaXafter", "aaa", "after"), null);
+  monitor.stopMonitoring();
+});
