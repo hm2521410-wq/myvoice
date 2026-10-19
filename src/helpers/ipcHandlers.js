@@ -1388,7 +1388,7 @@ class IPCHandlers {
 
   async _processTypedCorrection(data) {
     if (!this._autoLearnEnabled || !this._autoLearnTypedSession) return;
-    const { originalText, fragment } = data || {};
+    const { originalText, fragment, reading } = data || {};
     const dictionary = this._getDictionarySafe();
     if (!isTypedCorrectionCandidate(originalText, fragment, dictionary)) return;
     const session = this._autoLearnTypedSession;
@@ -1401,6 +1401,7 @@ class IPCHandlers {
       const term = await judgeTypedCorrection({
         originalText,
         fragment,
+        reading,
         dictionary,
         fetch: (...args) => net.fetch(...args),
         log: (...args) => debugLogger.debug(...args),

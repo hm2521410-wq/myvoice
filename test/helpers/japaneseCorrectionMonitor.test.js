@@ -133,6 +133,11 @@ test("typed-only snapshots coalesce IME composition until clear or session end",
       typed.map((event) => event.fragment),
       ["整定", "と納品前"]
     );
+    // The last kana-only composition is how the converted word sounds.
+    assert.deepEqual(
+      typed.map((event) => event.reading),
+      ["せいて", "とのうひんま"]
+    );
     monitor._handleProcessLine("CHANGED:最後の単語");
     monitor.stopMonitoring();
     monitor.stopMonitoring();
@@ -145,6 +150,24 @@ test("typed-only snapshots coalesce IME composition until clear or session end",
       typed.every((event) => event.originalText === "制定時間とひまいの確認をお願いします。")
     );
   }
+});
+
+test("a paste that lands after the empty first read is fenced as an edit, not typed text", () => {
+  const monitor = new TextEditMonitor();
+  monitor.currentOriginalText = "制定時間を確認します。";
+  const typed = [];
+  const edited = [];
+  monitor.on("text-typed", (event) => typed.push(event));
+  monitor.on("text-edited", (event) => edited.push(event));
+  monitor._handleProcessLine("INITIAL_VALUE:");
+  monitor._handleProcessLine("CHANGED:制定時間を確認します。");
+  monitor._handleProcessLine("CHANGED:整定時間を確認します。");
+  monitor.stopMonitoring();
+  assert.equal(typed.length, 0);
+  assert.deepEqual(
+    edited.map((event) => event.newFieldValue),
+    ["整定時間を確認します。"]
+  );
 });
 
 test("whole-document anchors retain the pasted edit despite changes before and after it", () => {

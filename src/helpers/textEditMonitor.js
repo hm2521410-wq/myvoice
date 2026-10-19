@@ -92,6 +92,7 @@ class TextEditMonitor extends EventEmitter {
     this._initialFieldValue = null;
     this._typedOnly = false;
     this._typedFragment = null;
+    this._typedReading = null;
     this.lastTargetPid = null;
     this._captureTargetPromise = null;
     this._lastCaptureAt = 0;
@@ -542,8 +543,21 @@ class TextEditMonitor extends EventEmitter {
     }
 
     if (this._typedOnly) {
-      if (newFieldValue.trim()) this._typedFragment = newFieldValue;
-      else this._flushTypedFragment();
+      // A paste that lands after the first read is a late initial snapshot,
+      // not typed text: fence later edits against it as usual.
+      if (newFieldValue.includes(this.currentOriginalText)) {
+        this._typedFragment = null;
+        this._typedReading = null;
+        this._setInitialFieldValue(newFieldValue);
+        return;
+      }
+      if (newFieldValue.trim()) {
+        this._typedFragment = newFieldValue;
+        // The kana typed before conversion tells the judge how the word sounds.
+        if (/\p{Script=Hiragana}/u.test(newFieldValue) && !/\p{Script=Han}/u.test(newFieldValue)) {
+          this._typedReading = newFieldValue;
+        }
+      } else this._flushTypedFragment();
       return;
     }
 
@@ -638,9 +652,15 @@ class TextEditMonitor extends EventEmitter {
 
   _flushTypedFragment() {
     const fragment = this._typedFragment;
+    const reading = this._typedReading;
     this._typedFragment = null;
+    this._typedReading = null;
     if (fragment && this.currentOriginalText !== null) {
-      this.emit("text-typed", { originalText: this.currentOriginalText, fragment });
+      this.emit("text-typed", {
+        originalText: this.currentOriginalText,
+        fragment,
+        reading: reading && reading !== fragment ? reading : null,
+      });
     }
   }
 

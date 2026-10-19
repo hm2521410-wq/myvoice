@@ -750,3 +750,11 @@ not observed in this session. Live terminal/IME, Word UIA, provider verdict qual
 and real overlay behaviour remain unverified. No real user transcript, personal
 dictionary or eval file was read or committed. No installer or other build was
 created, nothing was installed, and nothing was pushed.
+
+### Claude review fixes (2026-10-19)
+
+- OpenAI rejected every judge call with 400: the `json_object` format needs the word "json" in the input itself. The input is now prefixed `Data as json:`.
+- With the first prompt, Luna and Flash gave different answers for the same case from run to run. The prompt now asks a phonetic question: find the phrase in the dictated text that sounds like the typed fragment. The current text is `TYPED_CORRECTION_PROMPT` in `src/helpers/typedCorrectionJudge.js`, which supersedes the prompt quoted above. The monitor now also passes the last kana-only IME composition as `typedReading`.
+- Live check with the real keys, 3 runs each. Luna gave the same answers in all 3 runs: learned 整定 and 納品前 (from と納品前), 対応 (from たいおう) and Soniox (from ソニックス); refused 含んでいます. Flash missed 対応 once and 納品前 once. In separate negative checks (2 runs each, Luna), 明日, 締め切り and MATLAB typed with no sound-alike counterpart were refused. 機会 typed over a correct 機械 is learned (they sound alike, so this is treated as a correction).
+- A paste that lands after an empty first read is now fenced as a normal edit instead of being treated as typed text. The candidate prefilter now compares against the original with its punctuation removed.
+- The full `npm test` has 8216 tests: 7695 pass and 63 fail, the same 63 failures as the earlier baseline, with no failure in the auto-learn tests. Typecheck and lint pass.

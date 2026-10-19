@@ -40,7 +40,12 @@ test("OpenAI judges 整定 with the cleanup Luna model and no reasoning", async 
   assert.equal(body.model, CLEANUP_MODELS.openai);
   assert.deepEqual(body.reasoning, { effort: "none" });
   assert.equal(body.instructions, TYPED_CORRECTION_PROMPT);
-  assert.deepEqual(JSON.parse(body.input), { dictatedText: originalText, typedFragment: "整定" });
+  // OpenAI's json_object format needs the word "json" in the input itself.
+  assert.match(body.input, /^Data as json: /);
+  assert.deepEqual(JSON.parse(body.input.replace(/^Data as json: /, "")), {
+    dictatedText: originalText,
+    typedFragment: "整定",
+  });
 });
 
 test("Gemini judges a fragment with an IME particle using Flash low thinking", async () => {
@@ -180,4 +185,17 @@ test("8 second deadline aborts a hung HTTP call including a hung response body",
   t.mock.timers.tick(1);
   assert.equal(await pending, null);
   assert.equal(signal.aborted, true);
+});
+
+test("the typed kana reading reaches the judge only when the monitor saw one", async () => {
+  const inputs = [];
+  const fetch = async (_url, options) => {
+    inputs.push(JSON.parse(JSON.parse(options.body).input.replace(/^Data as json: /, "")));
+    return { ok: true, json: async () => ({ output: [] }) };
+  };
+  const env = { OPENAI_API_KEY: "test-only" };
+  await judgeTypedCorrection({ originalText, fragment: "整定", reading: "せいて", env, fetch });
+  await judgeTypedCorrection({ originalText, fragment: "整定", env, fetch });
+  assert.equal(inputs[0].typedReading, "せいて");
+  assert.equal("typedReading" in inputs[1], false);
 });
