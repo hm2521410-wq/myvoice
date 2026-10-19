@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const TextEditMonitor = require("../../src/helpers/textEditMonitor");
 const { extractCorrections } = require("../../src/utils/correctionLearner");
+const Module = require("node:module");
+const { EventEmitter } = require("node:events");
 
 test("Windows UTF-8 monitor protocol learns only from the cleaned text's pasted span", () => {
   const monitor = new TextEditMonitor();
@@ -38,4 +40,67 @@ test("Windows unsupported UIA targets stop monitoring without a correction event
     assert.equal(monitor.currentOriginalText, null);
     assert.equal(events, 0);
   }
+});
+
+test("monitor stop, timeout and a new dictation notify once before replacing the session", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const monitor = new TextEditMonitor();
+  const stopped = [];
+  monitor.on("monitoring-stopped", () => stopped.push(monitor.currentOriginalText));
+  monitor.currentOriginalText = "first";
+  monitor.timeout = setTimeout(() => monitor.stopMonitoring(), 30000);
+  t.mock.timers.tick(30000);
+  monitor.stopMonitoring();
+  assert.deepEqual(stopped, [null]);
+  monitor.currentOriginalText = "second";
+  monitor.resolveBinary = () => null;
+  monitor.startMonitoring("third");
+  assert.deepEqual(stopped, [null, null]);
+});
+
+test("child close flushes after final stdout and an old child's close cannot stop a new session", () => {
+  const children = [];
+  const modulePath = require.resolve("../../src/helpers/textEditMonitor");
+  const cached = require.cache[modulePath];
+  const load = Module._load;
+  Module._load = function (request, parent, isMain) {
+    if (parent?.filename === modulePath && request === "child_process") {
+      return {
+        spawn: () => {
+          const child = new EventEmitter();
+          child.stdout = new EventEmitter();
+          child.stdout.setEncoding = () => {};
+          child.stderr = new EventEmitter();
+          child.stderr.setEncoding = () => {};
+          child.stdin = { write() {}, end() {} };
+          child.kill = () => {};
+          children.push(child);
+          return child;
+        },
+      };
+    }
+    return load.call(this, request, parent, isMain);
+  };
+  let Monitor;
+  try {
+    delete require.cache[modulePath];
+    Monitor = require(modulePath);
+  } finally {
+    Module._load = load;
+    require.cache[modulePath] = cached;
+  }
+  const monitor = new Monitor();
+  monitor.resolveBinary = () => ({ command: "python3", args: [] });
+  const events = [];
+  monitor.on("text-edited", () => events.push("edit"));
+  monitor.on("monitoring-stopped", () => events.push("stop"));
+  monitor.startMonitoring("original");
+  children[0].emit("exit", 0);
+  children[0].stdout.emit("data", "INITIAL_VALUE:original\nCHANGED:corrected\n");
+  children[0].emit("close", 0);
+  assert.deepEqual(events, ["edit", "stop"]);
+  monitor.startMonitoring("next");
+  children[0].emit("close", 0);
+  assert.equal(monitor.currentOriginalText, "next");
+  monitor.stopMonitoring();
 });

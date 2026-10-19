@@ -458,6 +458,7 @@ class TextEditMonitor extends EventEmitter {
     this._stdoutBuffer = "";
     this.process.stdout.setEncoding("utf8");
     this.process.stdout.on("data", (chunk) => {
+      if (this.process !== child) return;
       debugLogger.debug("[TextEditMonitor] stdout", { data: chunk.trim() });
       this._handleProcessStdoutChunk(chunk);
     });
@@ -467,14 +468,16 @@ class TextEditMonitor extends EventEmitter {
       debugLogger.debug("[TextEditMonitor] stderr", { data: data.trim() });
     });
 
-    this.process.on("error", (err) => {
+    const child = this.process;
+    child.on("error", (err) => {
       debugLogger.debug("[TextEditMonitor] Process error", { error: err.message });
-      this.process = null;
+      if (this.process === child) this.stopMonitoring();
     });
 
-    this.process.on("exit", (code, signal) => {
+    // close follows the final stdout data; flush the last edit only after it.
+    child.on("close", (code, signal) => {
       debugLogger.debug("[TextEditMonitor] Process exited", { code, signal });
-      this.process = null;
+      if (this.process === child) this.stopMonitoring();
     });
 
     // Safety net timeout (binary also self-exits after its own timeout)
@@ -482,6 +485,7 @@ class TextEditMonitor extends EventEmitter {
   }
 
   stopMonitoring() {
+    const wasMonitoring = this.currentOriginalText !== null;
     this._initialFieldValue = null;
     if (this.timeout) {
       clearTimeout(this.timeout);
@@ -502,6 +506,7 @@ class TextEditMonitor extends EventEmitter {
       this.process = null;
     }
     this.currentOriginalText = null;
+    if (wasMonitoring) this.emit("monitoring-stopped");
   }
 
   _handleProcessStdoutChunk(chunk) {
@@ -643,6 +648,7 @@ class TextEditMonitor extends EventEmitter {
     this._stdoutBuffer = "";
     this.process.stdout.setEncoding("utf8");
     this.process.stdout.on("data", (chunk) => {
+      if (this.process !== child) return;
       debugLogger.debug("[TextEditMonitor] stdout", { data: chunk.trim() });
       if (chunk.includes("NO_ELEMENT")) axRun.noElement = true;
       this._handleProcessStdoutChunk(chunk);
@@ -663,9 +669,9 @@ class TextEditMonitor extends EventEmitter {
       this._startMacOSPolling(originalText, timeoutMs, targetPid);
     });
 
-    this.process.on("exit", (code, signal) => {
+    const child = this.process;
+    child.on("exit", (code, signal) => {
       debugLogger.debug("[TextEditMonitor] Process exited", { code, signal });
-      this.process = null;
     });
 
     // "close" fires after both stdio streams have flushed. The monitor child
@@ -676,6 +682,7 @@ class TextEditMonitor extends EventEmitter {
       if (axRun.noElement && isPersistentAxNoValueFailure(axRun.stderr)) {
         this._nativeSelectionUnsupportedPids.add(targetPid);
       }
+      if (this.process === child) this.stopMonitoring();
     });
 
     this.timeout = setTimeout(() => this.stopMonitoring(), timeoutMs);

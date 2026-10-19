@@ -1278,6 +1278,10 @@ class IPCHandlers {
       this.textEditMonitor.removeListener("text-edited", this._textEditHandler);
       this._textEditHandler = null;
     }
+    if (this.textEditMonitor && this._textMonitorStoppedHandler) {
+      this.textEditMonitor.removeListener("monitoring-stopped", this._textMonitorStoppedHandler);
+      this._textMonitorStoppedHandler = null;
+    }
   }
 
   async _logDetectedGpus() {
@@ -1348,6 +1352,11 @@ class IPCHandlers {
         newValuePreview: newFieldValue.substring(0, 80),
       });
 
+      if (!newFieldValue.trim()) {
+        this._processCorrections();
+        return;
+      }
+
       this._autoLearnLatestData = { originalText, newFieldValue };
 
       if (this._autoLearnDebounceTimer) {
@@ -1360,9 +1369,12 @@ class IPCHandlers {
     };
 
     this.textEditMonitor.on("text-edited", this._textEditHandler);
+    this._textMonitorStoppedHandler = () => this._processCorrections();
+    this.textEditMonitor.on("monitoring-stopped", this._textMonitorStoppedHandler);
   }
 
   _processCorrections() {
+    if (this._autoLearnDebounceTimer) clearTimeout(this._autoLearnDebounceTimer);
     this._autoLearnDebounceTimer = null;
     if (!this._autoLearnLatestData) return;
     if (!this._autoLearnEnabled) {
