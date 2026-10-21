@@ -6,7 +6,6 @@ const {
   SonioxStreaming,
   buildSonioxConfig,
   SONIOX_MODEL,
-  CONTEXT_BYTE_LIMIT,
 } = require("../../src/helpers/sonioxStreaming");
 
 test("Soniox config declares mixed Japanese/English and raw worklet PCM", () => {
@@ -18,23 +17,12 @@ test("Soniox config declares mixed Japanese/English and raw worklet PCM", () => 
   assert.equal(config.model, SONIOX_MODEL);
   assert.deepEqual(config.language_hints, ["ja", "en"]);
   assert.equal(config.language_hints_strict, undefined);
-  assert.deepEqual(config.context.terms, ["静的", "Aqua Voice"]);
+  // The dictionary goes to the cleanup model, never to billed Soniox context.
+  assert.equal(config.context, undefined);
   assert.equal(config.api_key, undefined);
   assert.equal(config.audio_format, "pcm_s16le");
   assert.equal(config.sample_rate, 16000);
   assert.equal(config.num_channels, 1);
-  assert.equal(buildSonioxConfig().context, undefined);
-});
-
-test("Soniox context bounds serialized UTF-8 bytes, retaining newest terms and reporting counts only", () => {
-  const words = Array.from({ length: 1000 }, (_, i) => `専門用語${i}`);
-  const reports = [];
-  const { context } = buildSonioxConfig({ keyterms: words }, (data) => reports.push(data));
-  assert.equal(context.terms[0], words.at(-1));
-  assert.ok(Buffer.byteLength(JSON.stringify(context)) <= CONTEXT_BYTE_LIMIT);
-  assert.equal(reports.length, 1);
-  assert.equal(reports[0].included + reports[0].omitted, words.length);
-  assert.deepEqual(Object.keys(reports[0]).sort(), ["byteLimit", "included", "omitted"]);
 });
 
 async function mockServer(t, onMessage) {

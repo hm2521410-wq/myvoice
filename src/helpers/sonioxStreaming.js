@@ -1,5 +1,4 @@
 const WebSocket = require("ws");
-const { dictionaryTerms } = require("./dictionaryGuards");
 const {
   providerError,
   providerHttpError,
@@ -10,31 +9,12 @@ const {
 // and /stt/models on 2026-10-18. Credentials belong in the handshake, not JSON.
 const SONIOX_ENDPOINT = "wss://stt-rt.soniox.com/transcribe-websocket";
 const SONIOX_MODEL = "stt-rt-v5";
-// Soniox allows 8,000 tokens (~10,000 characters), but publishes no tokenizer.
-// Bound serialized UTF-8 bytes conservatively, including the JSON overhead,
-// rather than assuming Japanese has the same tokens/character ratio as English.
-const CONTEXT_BYTE_LIMIT = 7500;
 const MAX_BUFFER_BYTES = 16000 * 2 * 3;
 const errorContext = { provider: "Soniox", surface: "transcription", model: SONIOX_MODEL };
 
-function buildSonioxConfig({ keyterms = [], sampleRate = 16000 } = {}, onTruncated = () => {}) {
-  const terms = [];
-  const seen = new Set();
-  let omitted = 0;
-  // Settings appends newly added words; newest additions get first claim on
-  // the context budget. There is no last-used timestamp in the upstream store.
-  for (const term of dictionaryTerms(keyterms).reverse()) {
-    if (seen.has(term)) continue;
-    seen.add(term);
-    if (
-      Buffer.byteLength(JSON.stringify({ terms: [...terms, term] }), "utf8") > CONTEXT_BYTE_LIMIT
-    ) {
-      omitted++;
-    } else {
-      terms.push(term);
-    }
-  }
-  if (omitted) onTruncated({ included: terms.length, omitted, byteLimit: CONTEXT_BYTE_LIMIT });
+// No dictionary context: Soniox bills it as input text on every session, and it
+// cost ~10x the audio itself. The cleanup model applies the dictionary instead.
+function buildSonioxConfig({ sampleRate = 16000 } = {}) {
   return {
     model: SONIOX_MODEL,
     audio_format: "pcm_s16le",
@@ -42,7 +22,6 @@ function buildSonioxConfig({ keyterms = [], sampleRate = 16000 } = {}, onTruncat
     num_channels: 1,
     language_hints: ["ja", "en"],
     enable_endpoint_detection: true,
-    ...(terms.length ? { context: { terms } } : {}),
   };
 }
 
@@ -77,9 +56,7 @@ class SonioxStreaming {
     if (!token) throw providerError(C.KEY_MISSING, errorContext);
     if (this.failure) throw this.failure;
     this.isConnecting = true;
-    const config = buildSonioxConfig(options, (details) => {
-      this.logger?.debug("Soniox dictionary context truncated", details, "streaming");
-    });
+    const config = buildSonioxConfig(options);
     try {
       await new Promise((resolve, reject) => {
         this.connectReject = reject;
@@ -262,4 +239,4 @@ class SonioxStreaming {
   }
 }
 
-module.exports = { SonioxStreaming, buildSonioxConfig, SONIOX_MODEL, CONTEXT_BYTE_LIMIT };
+module.exports = { SonioxStreaming, buildSonioxConfig, SONIOX_MODEL };

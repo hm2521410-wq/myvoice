@@ -14,10 +14,9 @@ test("dictionary guards reject short, numeric-only and symbol-only entries", () 
   assert.deepEqual(dictionaryTerms([" 静的 ", "x", "×", "123", "Soniox"]), ["静的", "Soniox"]);
 });
 
-test("Soniox and cleanup share the guard, including all-invalid dictionaries", async () => {
+test("only cleanup receives the dictionary, filtered by the guard", async () => {
   const words = ["x", "= ×", " 静的 ", "Soniox", "12"];
-  assert.deepEqual(buildSonioxConfig({ keyterms: words }).context.terms, ["Soniox", "静的"]);
-  assert.equal(buildSonioxConfig({ keyterms: ["x", "×"] }).context, undefined);
+  assert.equal(buildSonioxConfig({ keyterms: words }).context, undefined);
   const { appendDictionarySuffix } = await import("../../src/config/prompts/index.ts");
   assert.equal(appendDictionarySuffix("prompt", ["x", "×"], "ja"), "prompt");
   const prompt = appendDictionarySuffix("prompt", words, "ja");
