@@ -104,8 +104,23 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
   );
   const results = [];
   for (const entry of runs) {
+    if (!entry.edited.length) continue;
     const before = stripEdges(entry.original.map((part) => part.segment).join(""));
-    const after = stripEdges(entry.edited.map((part) => part.segment).join(""));
+    const start = entry.edited[0].index;
+    const last = entry.edited.at(-1);
+    const end = last.index + last.segment.length;
+    const joinedAfter = stripEdges(entry.edited.map((part) => part.segment).join(""));
+    // The first letter of a Latin name can align unchanged (E + ラーニング
+    // becomes E-learning Hub). Recover that edge together with separators.
+    const latinCandidate = (
+      (fieldValue.slice(0, start).match(/[\p{Script=Latin}\p{N} -]+$/u)?.[0] || "") +
+      fieldValue.slice(start, end) +
+      (fieldValue.slice(end).match(/^[\p{Script=Latin}\p{N} -]+/u)?.[0] || "")
+    ).trim();
+    const latinTerm = /^[\p{Script=Latin}\p{N}]+(?:[- ]+[\p{Script=Latin}\p{N}]+){1,2}$/u.test(
+      latinCandidate
+    );
+    const after = latinTerm ? latinCandidate : joinedAfter;
     const length = [...after].length;
     if (
       !before ||
@@ -132,19 +147,19 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
       )
         continue;
     }
-    // Do not merge through punctuation into an entire phrase or sentence.
-    if (/[\p{P}\s]/u.test(after)) continue;
+    // Keep separators in a short Latin term (for example E-learning Hub).
+    // Japanese prose and arbitrary punctuation must not become dictionary entries.
+    if (/[\p{P}\s]/u.test(after) && !latinTerm) continue;
     // Segment alignment can leave unchanged pieces of one compound outside
     // the replaced run (機械 + 創造工学科, or ビオ + 数). Recover both edges
     // using offsets in the edited text, stopping at grammar or punctuation.
-    const start = entry.edited[0].index;
-    const last = entry.edited.at(-1);
-    const end = last.index + last.segment.length;
-    const term = VOCABULARY.test(after)
-      ? (fieldValue.slice(0, start).match(COMPOUND_PREFIX)?.[0] || "") +
-        after +
-        (fieldValue.slice(end).match(COMPOUND_SUFFIX)?.[0] || "")
-      : after;
+    const term = latinTerm
+      ? after
+      : VOCABULARY.test(after)
+        ? (fieldValue.slice(0, start).match(COMPOUND_PREFIX)?.[0] || "") +
+          after +
+          (fieldValue.slice(end).match(COMPOUND_SUFFIX)?.[0] || "")
+        : after;
     // Reject oversized compounds instead of teaching a truncated word.
     if ([...term].length > 30) continue;
     const normalized = term.toLowerCase();

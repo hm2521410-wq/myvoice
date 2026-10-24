@@ -29,6 +29,19 @@ for (const [name, original, edited, expected, dictionary = []] of [
     ["React"],
   ],
   [
+    "Latin term keeps its hyphen and space",
+    "このフォルダにあるEラーニングハブを開きました。",
+    "このフォルダにあるE-learning Hubを開きました。",
+    ["E-learning Hub"],
+  ],
+  [
+    "Latin term already known with separators",
+    "このフォルダにあるEラーニングハブを開きました。",
+    "このフォルダにあるE-learning Hubを開きました。",
+    [],
+    ["e-learning hub"],
+  ],
+  [
     "unchanged grammar separates replacements",
     "この性的な情報をスラッククで確認します。",
     "この静的な情報をSlackで確認します。",
