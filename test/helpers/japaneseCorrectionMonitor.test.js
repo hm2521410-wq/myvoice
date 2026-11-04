@@ -30,6 +30,25 @@ test("Windows UTF-8 monitor protocol learns only from the cleaned text's pasted 
   assert.equal(monitor._initialFieldValue, null);
 });
 
+test("Windows editors reporting CRLF keep a multiline paste in correction mode", () => {
+  const monitor = new TextEditMonitor();
+  const original = "前の行です。\nこの性的な情報を確認します。";
+  const edited = "前の行です。\nこの静的な情報を確認します。";
+  const encode = (value) => Buffer.from(value).toString("base64");
+  const events = [];
+  monitor.currentOriginalText = original;
+  monitor.on("text-edited", (event) => events.push(event));
+  monitor._handleProcessLine(
+    `INITIAL_VALUE_B64:${encode("既存の文。\r\n" + original.replaceAll("\n", "\r\n"))}`
+  );
+  monitor._handleProcessLine(
+    `CHANGED_B64:${encode("既存の文。\r\n" + edited.replaceAll("\n", "\r\n"))}`
+  );
+  assert.deepEqual(events, [{ originalText: original, newFieldValue: edited }]);
+  assert.deepEqual(extractCorrections(original, events[0]?.newFieldValue, []), ["静的"]);
+  monitor.stopMonitoring();
+});
+
 test("Windows unsupported UIA targets stop monitoring without a correction event", () => {
   for (const status of ["NO_VALUE", "NO_ELEMENT"]) {
     const monitor = new TextEditMonitor();

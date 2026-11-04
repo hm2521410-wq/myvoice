@@ -49,6 +49,7 @@ for (const [name, original, edited, expected, dictionary = []] of [
   ],
   ["okurigana", "取り扱いを確認します。", "取扱いを確認します。", []],
   ["grammar", "この静的な情報を確認します。", "この静的の情報を確認します。", []],
+  ["ordinary phrase is not vocabulary", "この画面を開きます。", "他の画面を開きます。", []],
   [
     "whole hiragana word",
     "庭にさくらの花が咲いています。",

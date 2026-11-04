@@ -541,6 +541,9 @@ class TextEditMonitor extends EventEmitter {
     if (typeof newFieldValue !== "string" || this.currentOriginalText === null) {
       return;
     }
+    // Windows UI Automation can report CRLF even when the pasted transcript
+    // uses LF. Compare the same newline form or multiline edits look unrelated.
+    newFieldValue = newFieldValue.replace(/\r\n?/g, "\n");
 
     if (this._typedOnly) {
       // A paste that lands after the first read is a late initial snapshot,
@@ -643,11 +646,12 @@ class TextEditMonitor extends EventEmitter {
   }
 
   _setInitialFieldValue(value) {
-    this._initialFieldValue = value;
+    this._initialFieldValue = typeof value === "string" ? value.replace(/\r\n?/g, "\n") : value;
     this._typedOnly =
-      typeof value === "string" &&
+      typeof this._initialFieldValue === "string" &&
       typeof this.currentOriginalText === "string" &&
-      (!value.trim() || !value.includes(this.currentOriginalText));
+      (!this._initialFieldValue.trim() ||
+        !this._initialFieldValue.includes(this.currentOriginalText));
   }
 
   _flushTypedFragment() {

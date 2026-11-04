@@ -160,6 +160,10 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
           after +
           (fieldValue.slice(end).match(COMPOUND_SUFFIX)?.[0] || "")
         : after;
+    // Mixed kanji/hiragana runs are usually ordinary phrases (for example
+    // 「他の画面」), not stable vocabulary. Standalone hiragana words retain the
+    // stricter whole-word check above.
+    if (/\p{Script=Hiragana}/u.test(term) && !HIRAGANA_WORD.test(term)) continue;
     // Reject oversized compounds instead of teaching a truncated word.
     if ([...term].length > 30) continue;
     const normalized = term.toLowerCase();
