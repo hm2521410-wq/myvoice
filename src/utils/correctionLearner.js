@@ -1,6 +1,6 @@
 /**
  * Extracts transcription corrections by diffing original text against
- * the edited field value. Returns corrected words to add to the custom dictionary.
+ * the edited field value. Returns candidate pairs for the session judge.
  */
 const { isDictionaryTerm } = require("../helpers/dictionaryGuards");
 
@@ -29,7 +29,11 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
   // A whole document is not a safe substitute for the pasted span. The monitor
   // normally supplies that span using its initial field snapshot; if it cannot
   // locate it, decline ambiguous long-field edits rather than learn prose.
-  if (fieldValue.includes(originalText) || fieldValue.length > originalText.length * 1.5) return [];
+  const compound = /^[\p{Script=Han}\p{Script=Katakana}\p{Script=Latin}\p{N}ー]+$/u;
+  const standalone = originalText.length <= 30 && fieldValue.length <= 30 &&
+    compound.test(originalText) && compound.test(fieldValue);
+  if (fieldValue.includes(originalText) || (!standalone && fieldValue.length > originalText.length * 1.5))
+    return [];
   const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
   const segment = (text) => [...segmenter.segment(text)].filter((part) => part.segment.trim());
   const original = segment(originalText);
@@ -85,38 +89,36 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
     changed += editDistance(before, after);
   }
   const total = Math.max(joinWords(original).length, joinWords(edited).length);
-  // A short standalone compound can replace two of three characters while
-  // retaining its aligned suffix (美容 + 数 → ビオ + 数). Allow that anchored
-  // vocabulary correction; sentence rewrites retain the 50% guard.
-  const compoundOnly = /^[\p{Script=Han}\p{Script=Katakana}\p{Script=Latin}\p{N}ー]+$/u;
-  const anchoredCompound =
-    runs.length === 1 &&
-    dp[m][n] > 0 &&
-    total <= 30 &&
-    runs[0].original.length > 0 &&
-    runs[0].edited.length > 0 &&
-    compoundOnly.test(originalText) &&
-    compoundOnly.test(fieldValue);
-  if (!total || changed > total * (anchoredCompound ? 2 / 3 : 0.5)) return [];
+  // Short dictations can consist almost entirely of misheard names. Let the
+  // judge assess word-for-word replacements even without much unchanged text.
+  const wordPairs = runs.every(({ original, edited }) =>
+    [original, edited].every((parts) => {
+      const value = parts.map((part) => part.segment).join("");
+      return value.length <= 30 && compound.test(value);
+    })
+  );
+  if (!total || (changed > total * 0.5 && !wordPairs)) return [];
 
   const known = new Set(
     (Array.isArray(existingDictionary) ? existingDictionary : []).map((word) => word.toLowerCase())
   );
   const results = [];
   for (const entry of runs) {
-    if (!entry.edited.length) continue;
-    const before = stripEdges(entry.original.map((part) => part.segment).join(""));
+    if (!entry.original.length || !entry.edited.length) continue;
+    const originalStart = entry.original[0].index;
+    const originalLast = entry.original.at(-1);
+    const originalEnd = originalLast.index + originalLast.segment.length;
+    const before = stripEdges(originalText.slice(originalStart, originalEnd));
     const start = entry.edited[0].index;
     const last = entry.edited.at(-1);
     const end = last.index + last.segment.length;
-    const joinedAfter = stripEdges(entry.edited.map((part) => part.segment).join(""));
+    const rawAfter = fieldValue.slice(start, end);
+    const joinedAfter = stripEdges(rawAfter);
     // The first letter of a Latin name can align unchanged (E + ラーニング
     // becomes E-learning Hub). Recover that edge together with separators.
-    const latinCandidate = (
-      (fieldValue.slice(0, start).match(/[\p{Script=Latin}\p{N} -]+$/u)?.[0] || "") +
-      fieldValue.slice(start, end) +
-      (fieldValue.slice(end).match(/^[\p{Script=Latin}\p{N} -]+/u)?.[0] || "")
-    ).trim();
+    const latinLeft = fieldValue.slice(0, start).match(/[\p{Script=Latin}\p{N} -]+$/u)?.[0] || "";
+    const latinRight = fieldValue.slice(end).match(/^[\p{Script=Latin}\p{N} -]+/u)?.[0] || "";
+    const latinCandidate = (latinLeft + rawAfter + latinRight).trim();
     const latinTerm = /^[\p{Script=Latin}\p{N}]+(?:[- ]+[\p{Script=Latin}\p{N}]+){1,2}$/u.test(
       latinCandidate
     );
@@ -125,7 +127,6 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
     if (
       !before ||
       !after ||
-      length < 2 ||
       length > 30 ||
       before.toLowerCase() === after.toLowerCase()
     )
@@ -153,22 +154,21 @@ function extractJapaneseCorrections(originalText, fieldValue, existingDictionary
     // Segment alignment can leave unchanged pieces of one compound outside
     // the replaced run (機械 + 創造工学科, or ビオ + 数). Recover both edges
     // using offsets in the edited text, stopping at grammar or punctuation.
-    const term = latinTerm
-      ? after
-      : VOCABULARY.test(after)
-        ? (fieldValue.slice(0, start).match(COMPOUND_PREFIX)?.[0] || "") +
-          after +
-          (fieldValue.slice(end).match(COMPOUND_SUFFIX)?.[0] || "")
-        : after;
+    const left = latinTerm ? latinLeft : fieldValue.slice(0, start).match(COMPOUND_PREFIX)?.[0] || "";
+    const right = latinTerm ? latinRight : fieldValue.slice(end).match(COMPOUND_SUFFIX)?.[0] || "";
+    const term = latinTerm ? latinCandidate : VOCABULARY.test(after) ? left + after + right : after;
+    const replaced = stripEdges(originalText.slice(
+      Math.max(0, originalStart - left.length), originalEnd + right.length
+    ));
     // Mixed kanji/hiragana runs are usually ordinary phrases (for example
     // 「他の画面」), not stable vocabulary. Standalone hiragana words retain the
     // stricter whole-word check above.
     if (/\p{Script=Hiragana}/u.test(term) && !HIRAGANA_WORD.test(term)) continue;
     // Reject oversized compounds instead of teaching a truncated word.
-    if ([...term].length > 30) continue;
+    if ([...term].length > 30 || !isDictionaryTerm(term) || !fieldValue.includes(term)) continue;
     const normalized = term.toLowerCase();
     if (!known.has(normalized)) {
-      results.push(term);
+      results.push({ replaced, term });
       known.add(normalized);
     }
   }
@@ -304,16 +304,14 @@ function findSubstitutions(origWords, editedWords) {
  * @param {string} originalText - The text that was originally pasted (from transcription)
  * @param {string} fieldValue - The current value of the text field (after user edits)
  * @param {string[]} existingDictionary - Words already in the custom dictionary
- * @returns {string[]} Array of corrected words to add to the dictionary
+ * @returns {{replaced: string, term: string}[]} Possible replacements in the final field
  */
-function extractCorrections(originalText, fieldValue, existingDictionary) {
+function extractCorrectionCandidates(originalText, fieldValue, existingDictionary) {
   if (!originalText || !fieldValue) return [];
   if (originalText === fieldValue) return [];
 
   if (CJK.test(originalText) || CJK.test(fieldValue)) {
-    return extractJapaneseCorrections(originalText, fieldValue, existingDictionary).filter(
-      isDictionaryTerm
-    );
+    return extractJapaneseCorrections(originalText, fieldValue, existingDictionary);
   }
 
   const editedRegion = findEditedRegion(originalText, fieldValue);
@@ -349,11 +347,11 @@ function extractCorrections(originalText, fieldValue, existingDictionary) {
     const maxLen = Math.max(origWord.length, correctedWord.length);
     if (dist / maxLen > 0.65) continue;
 
-    results.push(correctedWord);
+    results.push({ replaced: origWord, term: correctedWord });
     seenCorrections.add(normalizedCorrected);
   }
 
   return results;
 }
 
-module.exports = { extractCorrections };
+module.exports = { extractCorrectionCandidates, editDistance };

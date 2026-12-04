@@ -1,7 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { extractCorrections } = require("../../src/utils/correctionLearner.js");
+const { extractCorrectionCandidates } = require("../../src/utils/correctionLearner.js");
+const extractCorrections = (...args) => extractCorrectionCandidates(...args).map(({ term }) => term);
 
 for (const [name, original, edited, expected, dictionary = []] of [
   ["compound prefix", "機械倉庫学科", "機械創造工学科", ["機械創造工学科"]],
@@ -17,10 +18,10 @@ for (const [name, original, edited, expected, dictionary = []] of [
     ["クウキデザイン"],
   ],
   [
-    "adjacent replaced segments",
+    "does not invent an unobserved spelling by removing internal spaces",
     "クーキ デザイソで資料を作ります。",
     "クウキ デザインで資料を作ります。",
-    ["クウキデザイン"],
+    [],
   ],
   [
     "English inside Japanese",
@@ -91,7 +92,7 @@ test("identical texts yield no corrections", () => {
   assert.deepEqual(extractCorrections("hello world", "hello world", []), []);
 });
 
-test("a phonetic mishearing fixed by the user is learned", () => {
+test("a phonetic mishearing fixed by the user reaches the judge", () => {
   // "Shunade" is a plausible transcription mishearing of "Sinead"
   const result = extractCorrections("Hey Shunade how are you", "Hey Sinead how are you", []);
   assert.ok(result.includes("Sinead"));
@@ -134,5 +135,19 @@ test("a non-array dictionary is tolerated", () => {
 test("the same correction appearing twice is only learned once", () => {
   const result = extractCorrections("Shunade said hi to Shunade", "Sinead said hi to Sinead", []);
   const sinead = result.filter((w) => w.toLowerCase() === "sinead");
-  assert.ok(sinead.length <= 1);
+  assert.equal(sinead.length, 1);
+});
+
+test("expanded compounds carry the matching span from the original dictation", () => {
+  assert.deepEqual(extractCorrectionCandidates("機械倉庫学科", "機械創造工学科"), [
+    { replaced: "機械倉庫学科", term: "機械創造工学科" },
+  ]);
+  assert.deepEqual(extractCorrectionCandidates("美容数", "ビオ数"), [
+    { replaced: "美容数", term: "ビオ数" },
+  ]);
+});
+
+test("standalone short names and homophones reach the judge", () => {
+  for (const [replaced, term] of [["コーデックス", "Codex"], ["暗記", "Anki"], ["制定", "整定"]])
+    assert.deepEqual(extractCorrectionCandidates(replaced, term), [{ replaced, term }]);
 });

@@ -17,7 +17,9 @@ const { isRestorablePasteTarget } = require("./windowsPasteTarget");
 const crypto = require("crypto");
 const debugLogger = require("./debugLogger");
 const { createInitialDictionaryImporter } = require("./initialDictionary");
-const { judgeTypedCorrection, isTypedCorrectionCandidate } = require("./typedCorrectionJudge");
+const { monitorCorrections } = require("./autoLearnSession");
+const { judgeCorrections } = require("./correctionJudge");
+const { appendAutoLearnDecision } = require("./autoLearnLog");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
 const { PARAKEET_UNSUPPORTED_OS_CODE } = require("./parakeetCapability");
 const { getModelType, isSherpaLocalProvider } = require("./parakeetModelInfo");
@@ -228,9 +230,6 @@ const MEETING_SYSTEM_VAD_THRESHOLD = 0.3;
 const MISTRAL_TRANSCRIPTION_URL = "https://api.mistral.ai/v1/audio/transcriptions";
 
 const XAI_STT_URL = "https://api.x.ai/v1/stt";
-
-// Debounce delay: wait for user to stop typing before processing corrections
-const AUTO_LEARN_DEBOUNCE_MS = 1500;
 
 // Route caps vary by provider (Gemini's inline-base64 limit is the lowest), so
 // the message reports the cap that actually applied.
@@ -706,9 +705,7 @@ class IPCHandlers {
     this._meetingSystemStreaming = null;
     this._hotkeyCaptureMode = false;
     this._autoLearnEnabled = true; // Default on, synced from renderer
-    this._autoLearnDebounceTimer = null;
-    this._autoLearnLatestData = null;
-    this._textEditHandler = null;
+    this._correctionMonitor = null;
     this._activeRecordingPipeline = null;
     this._onboardingDemoSession = null;
     this.audioStorageManager = new AudioStorageManager();
@@ -1261,33 +1258,9 @@ class IPCHandlers {
     return folder?.name || "Personal";
   }
 
-  _getDictionarySafe() {
-    try {
-      return this.databaseManager.getDictionary();
-    } catch {
-      return [];
-    }
-  }
-
   _cleanupTextEditMonitor() {
-    if (this._autoLearnDebounceTimer) {
-      clearTimeout(this._autoLearnDebounceTimer);
-      this._autoLearnDebounceTimer = null;
-    }
-    this._autoLearnLatestData = null;
-    if (this.textEditMonitor && this._textEditHandler) {
-      this.textEditMonitor.removeListener("text-edited", this._textEditHandler);
-      this._textEditHandler = null;
-    }
-    if (this.textEditMonitor && this._textMonitorStoppedHandler) {
-      this.textEditMonitor.removeListener("monitoring-stopped", this._textMonitorStoppedHandler);
-      this._textMonitorStoppedHandler = null;
-    }
-    if (this.textEditMonitor && this._textTypedHandler) {
-      this.textEditMonitor.removeListener("text-typed", this._textTypedHandler);
-      this.textEditMonitor.removeListener("monitoring-started", this._textMonitorStartedHandler);
-    }
-    this._autoLearnTypedSession = null;
+    this._correctionMonitor?.dispose();
+    this._correctionMonitor = null;
   }
 
   async _logDetectedGpus() {
@@ -1341,110 +1314,18 @@ class IPCHandlers {
   _setupTextEditMonitor() {
     if (!this.textEditMonitor) return;
 
-    this._textEditHandler = (data) => {
-      if (
-        !data ||
-        typeof data.originalText !== "string" ||
-        typeof data.newFieldValue !== "string"
-      ) {
-        debugLogger.debug("[AutoLearn] Invalid event payload, skipping");
-        return;
-      }
-
-      const { originalText, newFieldValue } = data;
-
-      debugLogger.debug("[AutoLearn] text-edited event", {
-        originalPreview: originalText.substring(0, 80),
-        newValuePreview: newFieldValue.substring(0, 80),
-      });
-
-      if (!newFieldValue.trim()) {
-        this._processCorrections();
-        return;
-      }
-
-      this._autoLearnLatestData = { originalText, newFieldValue };
-
-      if (this._autoLearnDebounceTimer) {
-        clearTimeout(this._autoLearnDebounceTimer);
-      }
-
-      this._autoLearnDebounceTimer = setTimeout(() => {
-        this._processCorrections();
-      }, AUTO_LEARN_DEBOUNCE_MS);
-    };
-
-    this.textEditMonitor.on("text-edited", this._textEditHandler);
-    this._textMonitorStoppedHandler = () => this._processCorrections();
-    this.textEditMonitor.on("monitoring-stopped", this._textMonitorStoppedHandler);
-    this._textMonitorStartedHandler = () => {
-      this._autoLearnTypedSession = { judged: 0 };
-    };
-    this._textMonitorStartedHandler();
-    this._textTypedHandler = (data) => this._processTypedCorrection(data);
-    this.textEditMonitor.on("monitoring-started", this._textMonitorStartedHandler);
-    this.textEditMonitor.on("text-typed", this._textTypedHandler);
-  }
-
-  async _processTypedCorrection(data) {
-    if (!this._autoLearnEnabled || !this._autoLearnTypedSession) return;
-    const { originalText, fragment, reading } = data || {};
-    const dictionary = this._getDictionarySafe();
-    if (!isTypedCorrectionCandidate(originalText, fragment, dictionary)) return;
-    const session = this._autoLearnTypedSession;
-    if (session.judged >= 3) {
-      debugLogger.debug("[AutoLearn] Typed fragment limit reached");
-      return;
-    }
-    session.judged++;
-    try {
-      const term = await judgeTypedCorrection({
-        originalText,
-        fragment,
-        reading,
-        dictionary,
-        fetch: (...args) => net.fetch(...args),
-        log: (...args) => debugLogger.debug(...args),
-      });
-      // The setting, lifecycle and dictionary may change while HTTP is pending.
-      if (!this._autoLearnEnabled || !this._autoLearnTypedSession || !term) return;
-      const known = this._getDictionarySafe().some(
-        (word) => word.toLowerCase() === term.toLowerCase()
-      );
-      if (!known) this._saveLearnedCorrections([term]);
-    } catch {
-      debugLogger.debug("[AutoLearn] Typed correction processing failed, skipping");
-    }
-  }
-
-  _processCorrections() {
-    if (this._autoLearnDebounceTimer) clearTimeout(this._autoLearnDebounceTimer);
-    this._autoLearnDebounceTimer = null;
-    if (!this._autoLearnLatestData) return;
-    if (!this._autoLearnEnabled) {
-      debugLogger.debug("[AutoLearn] Disabled, skipping correction processing");
-      this._autoLearnLatestData = null;
-      return;
-    }
-
-    const { originalText, newFieldValue } = this._autoLearnLatestData;
-    this._autoLearnLatestData = null;
-
-    try {
-      const { extractCorrections } = require("../utils/correctionLearner");
-      const currentDict = this._getDictionarySafe();
-      const corrections = extractCorrections(originalText, newFieldValue, currentDict);
-      debugLogger.debug("[AutoLearn] Corrections result", {
-        corrections,
-        dictSize: currentDict.length,
-      });
-
-      if (corrections.length > 0) {
-        this._saveLearnedCorrections(corrections);
-      }
-    } catch (error) {
-      debugLogger.debug("[AutoLearn] Error processing corrections", { error: error.message });
-    }
+    this._correctionMonitor = monitorCorrections(this.textEditMonitor, {
+      judge: (batch) => judgeCorrections({ ...batch, fetch: (...args) => net.fetch(...args) }),
+      getDictionary: () => this.databaseManager.getDictionary(),
+      save: (terms) => this._saveLearnedCorrections(terms),
+      log: (decision) => {
+        try {
+          appendAutoLearnDecision(app.getPath("userData"), decision);
+        } catch {
+          debugLogger.warn("[AutoLearn] Could not write the session decision log");
+        }
+      },
+    });
   }
 
   _saveLearnedCorrections(corrections) {
@@ -1452,7 +1333,7 @@ class IPCHandlers {
 
     if (saveResult?.success === false) {
       debugLogger.debug("[AutoLearn] Failed to save dictionary", { error: saveResult.error });
-      return;
+      return false;
     }
 
     // Broadcast the post-save normalized list, not the raw input (which
@@ -1463,6 +1344,7 @@ class IPCHandlers {
     this.windowManager.showDictationPanel();
     broadcastToWindows("corrections-learned", corrections);
     debugLogger.debug("[AutoLearn] Saved corrections", { corrections });
+    return true;
   }
 
   _whisperGpuFailedBackends() {
@@ -2168,13 +2050,7 @@ class IPCHandlers {
       const { changed, enabled: next } = applyAutoLearnSetting(this._autoLearnEnabled, enabled);
       if (!changed) return;
       this._autoLearnEnabled = next;
-      if (!this._autoLearnEnabled) {
-        if (this._autoLearnDebounceTimer) {
-          clearTimeout(this._autoLearnDebounceTimer);
-          this._autoLearnDebounceTimer = null;
-        }
-        this._autoLearnLatestData = null;
-      }
+      if (!next) this._correctionMonitor?.cancel();
       debugLogger.debug("[AutoLearn] Setting changed", { enabled: this._autoLearnEnabled });
     });
 

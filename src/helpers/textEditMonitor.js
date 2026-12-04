@@ -411,7 +411,7 @@ class TextEditMonitor extends EventEmitter {
   startMonitoring(originalText, timeoutMs = 30000, options = {}) {
     this.stopMonitoring();
     this.currentOriginalText = originalText;
-    this.emit("monitoring-started");
+    this.emit("monitoring-started", originalText);
 
     if (process.platform === "darwin") {
       const resolved = this.resolveBinary();
@@ -428,7 +428,7 @@ class TextEditMonitor extends EventEmitter {
       debugLogger.debug("[TextEditMonitor] No binary found for platform", {
         platform: process.platform,
       });
-      this.currentOriginalText = null;
+      this.stopMonitoring();
       return;
     }
 
@@ -441,7 +441,7 @@ class TextEditMonitor extends EventEmitter {
         fs.accessSync(command, fs.constants.X_OK);
       } catch {
         debugLogger.debug("[TextEditMonitor] Binary not executable", { command });
-        this.currentOriginalText = null;
+        this.stopMonitoring();
         return;
       }
     }

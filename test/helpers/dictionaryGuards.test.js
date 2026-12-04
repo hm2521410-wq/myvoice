@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { isDictionaryTerm, dictionaryTerms } = require("../../src/helpers/dictionaryGuards");
 const { buildSonioxConfig } = require("../../src/helpers/sonioxStreaming");
-const { extractCorrections } = require("../../src/utils/correctionLearner");
+const { extractCorrectionCandidates } = require("../../src/utils/correctionLearner");
 
 test("dictionary guards reject short, numeric-only and symbol-only entries", () => {
   for (const value of [null, 12, "", " ", "x", "式", "=", "×", "= ×", "123", "😀😀"]) {
@@ -25,6 +25,6 @@ test("only cleanup receives the dictionary, filtered by the guard", async () => 
 });
 
 test("auto-learn rejects numeric-only edits and preserves vocabulary corrections", () => {
-  assert.deepEqual(extractCorrections("Use 12345 here", "Use 12346 here", []), []);
-  assert.deepEqual(extractCorrections("Use Sonix here", "Use Soniox here", []), ["Soniox"]);
+  assert.deepEqual(extractCorrectionCandidates("Use 12345 here", "Use 12346 here", []), []);
+  assert.deepEqual(extractCorrectionCandidates("Use Sonix here", "Use Soniox here", []), [{ replaced: "Sonix", term: "Soniox" }]);
 });

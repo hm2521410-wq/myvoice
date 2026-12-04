@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const TextEditMonitor = require("../../src/helpers/textEditMonitor");
-const { extractCorrections } = require("../../src/utils/correctionLearner");
+const { extractCorrectionCandidates } = require("../../src/utils/correctionLearner");
 const Module = require("node:module");
 const { EventEmitter } = require("node:events");
 
@@ -21,8 +21,8 @@ test("Windows UTF-8 monitor protocol learns only from the cleaned text's pasted 
   monitor._handleProcessStdoutChunk(initial.slice(0, 17));
   monitor._handleProcessStdoutChunk(initial.slice(17) + changed);
   assert.deepEqual(events, [{ originalText: cleaned, newFieldValue: edited }]);
-  assert.deepEqual(extractCorrections(events[0].originalText, events[0].newFieldValue, []), [
-    "静的",
+  assert.deepEqual(extractCorrectionCandidates(events[0].originalText, events[0].newFieldValue), [
+    { replaced: "性的", term: "静的" },
   ]);
   monitor._handleProcessStdoutChunk(`CHANGED_B64:${encode("別の先頭" + edited + suffix)}\n`);
   assert.equal(events.length, 1);
@@ -45,7 +45,7 @@ test("Windows editors reporting CRLF keep a multiline paste in correction mode",
     `CHANGED_B64:${encode("既存の文。\r\n" + edited.replaceAll("\n", "\r\n"))}`
   );
   assert.deepEqual(events, [{ originalText: original, newFieldValue: edited }]);
-  assert.deepEqual(extractCorrections(original, events[0]?.newFieldValue, []), ["静的"]);
+  assert.deepEqual(extractCorrectionCandidates(original, events[0]?.newFieldValue), [{ replaced: "性的", term: "静的" }]);
   monitor.stopMonitoring();
 });
 
@@ -74,7 +74,8 @@ test("monitor stop, timeout and a new dictation notify once before replacing the
   monitor.currentOriginalText = "second";
   monitor.resolveBinary = () => null;
   monitor.startMonitoring("third");
-  assert.deepEqual(stopped, [null, null]);
+  // The new session also ends immediately when its monitor is unavailable.
+  assert.deepEqual(stopped, [null, null, null]);
 });
 
 test("child close flushes after final stdout and an old child's close cannot stop a new session", () => {
@@ -206,7 +207,7 @@ test("whole-document anchors retain the pasted edit despite changes before and a
       after.replace("後の段落", "修正済みの後の段落")
   );
   assert.deepEqual(events, [{ originalText: original, newFieldValue: edited }]);
-  assert.deepEqual(extractCorrections(original, events[0].newFieldValue, []), ["静的"]);
+  assert.deepEqual(extractCorrectionCandidates(original, events[0].newFieldValue), [{ replaced: "性的", term: "静的" }]);
   monitor.stopMonitoring();
 });
 
