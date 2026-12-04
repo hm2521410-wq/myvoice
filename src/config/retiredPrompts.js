@@ -14,6 +14,10 @@
 // sides are updated).
 
 export const RETIRED_DEFAULT_PROMPT_HASHES = new Set([
+  // Japanese verbatim cleanup with examples taken from real dictation.
+  "abf9e83849988217940fe74ba7fff28fdd0a9a24f94b6c0464829cb93e934b9a",
+  // Japanese cleanup that rewrote speech into polished prose.
+  "fcafe3c3f9ccf89e931e9b98dbdfc6ce2c80123963832d93d17f7f5379f7238d",
   // Japanese cleanup before ambiguous terms and equations were protected.
   "46592a59a06f5512f246d1989d397f5501f4f989be23115c0ec1fbb27f883472",
   // Japanese cleanup before math notation and number-spacing guidance.
@@ -110,7 +114,7 @@ export const CURRENT_DEFAULT_PROMPT_HASHES = {
   "it/cleanupPrompt": "cdc5472ffa032e9cb508fa8e25acb7f64d29840e0a248e7d97d90f6f6b9fc6f0",
   "it/fullPrompt": "9312644f8de56d874e0de9e18d610a3ed6afd0ca1b31411f02d021e012fee601",
   "it/translatePrompt": "6c44f9899ddbd9f0cb0b925f4763408548839d8e2aee404cf23e4a5f7d966e5c",
-  "ja/cleanupPrompt": "fcafe3c3f9ccf89e931e9b98dbdfc6ce2c80123963832d93d17f7f5379f7238d",
+  "ja/cleanupPrompt": "d7ffa4bbb47e4a1d011162d6488fb37d27fe79014df9a19a01ec773890a1ba10",
   "ja/fullPrompt": "9312644f8de56d874e0de9e18d610a3ed6afd0ca1b31411f02d021e012fee601",
   "ja/translatePrompt": "f8835cda69a81c7979a59c2770eb0377cc30979855fee1f84b0f876fd6d99e29",
   "pt/cleanupPrompt": "2de91bc76da3682dc819297616966d1e90ba511ca8fcb5232691710e712da619",
