@@ -46,3 +46,12 @@ test("errorFromIpcResult rebuilds an Error with the same fields", async () => {
   assert.deepEqual(rebuilt.messageParams, original.messageParams);
   assert.deepEqual(rebuilt.technicalDetails, original.technicalDetails);
 });
+
+test("ipcErrorFields drops a DOMException's numeric legacy code", async () => {
+  const { ipcErrorFields } = await load();
+  const error = Object.assign(new Error("Requested device not found"), {
+    name: "NotFoundError",
+    code: 8,
+  });
+  assert.deepEqual(ipcErrorFields(error), { error: "Requested device not found" });
+});

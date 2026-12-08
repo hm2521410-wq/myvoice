@@ -46,3 +46,8 @@ test("a selection failure retains its localized title alongside a local model er
     "hooks.audioRecording.selectionEditing.notAppliedTitle"
   );
 });
+
+test("a non-string code keeps the report's own title instead of throwing", async () => {
+  const { getRecordingErrorTitle } = await load();
+  assert.equal(getRecordingErrorTitle({ title: "No Microphone Found", code: 8 }, t), "No Microphone Found");
+});

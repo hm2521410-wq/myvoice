@@ -17,6 +17,9 @@ export function ipcErrorFields(error) {
   for (const key of IPC_ERROR_FIELDS) {
     if (error?.[key] !== undefined) fields[key] = error[key];
   }
+  // App codes are strings; a DOMException's legacy numeric code (8 for a
+  // missing mic) would crash the string checks that classify the error.
+  if (typeof fields.code !== "string") delete fields.code;
   return fields;
 }
 
