@@ -71,7 +71,7 @@ test("comparison default uses the app effort and retries a 400 without it once",
   });
   assert.equal(result.passed, 1);
   assert.equal(bodies.length, 2);
-  assert.equal(bodies[0].reasoning_effort, "none");
+  assert.equal(bodies[0].reasoning_effort, "low");
   assert.equal(bodies[1].reasoning_effort, undefined);
 });
 

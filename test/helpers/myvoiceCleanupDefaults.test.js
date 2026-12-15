@@ -13,11 +13,11 @@ test("Luna cleanup shapes both APIs and retries rejected effort exactly once", a
     config: { inferenceScope: "dictationCleanup" },
     maxTokens: 25000,
   });
-  assert.equal(chat.reasoning_effort, "none");
+  assert.equal(chat.reasoning_effort, "low");
   assert.equal(chat.temperature, undefined);
-  assert.equal(familyResponsesEffort(model, {}), "none");
+  assert.equal(familyResponsesEffort(model, {}), "low");
   assert.equal(familyResponsesEffort(model, { systemPrompt: "chat" }), undefined);
-  for (const body of [chat, { model, reasoning: { effort: "none" } }]) {
+  for (const body of [chat, { model, reasoning: { effort: "low" } }]) {
     const sent = [],
       logs = [];
     const response = await fetchWithParamFallback(
@@ -40,7 +40,7 @@ test("Luna cleanup shapes both APIs and retries rejected effort exactly once", a
       calls++;
       return new Response("auth", { status: 401 });
     },
-    { model, reasoning_effort: "none" },
+    { model, reasoning_effort: "low" },
     () => assert.fail("no fallback")
   );
   assert.equal(calls, 1);

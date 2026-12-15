@@ -126,7 +126,7 @@ test("shared 8-second deadline aborts the request and never dispatches a late fa
   const service = new CleanupFailover({
     now: () => now,
     schedule: (fn, ms) => {
-      assert.equal(ms, 8000);
+      assert.equal(ms, 12000);
       fire = fn;
       return 1;
     },
@@ -139,7 +139,7 @@ test("shared 8-second deadline aborts the request and never dispatches a late fa
     calls++;
     return new Promise(() => {});
   });
-  now = 8000;
+  now = 12000;
   fire();
   assert.equal(await result, "raw");
   assert.equal(signal.aborted, true);

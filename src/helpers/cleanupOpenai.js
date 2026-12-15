@@ -1,5 +1,6 @@
 // Shared by the app's family constraints and the standalone comparison tool.
-export const OPENAI_CLEANUP_EFFORT = "none";
+// "low", not "none": without thinking Luna leaves spoken self-corrections in.
+export const OPENAI_CLEANUP_EFFORT = "low";
 
 /**
  * @param {() => Promise<Response>} doFetch

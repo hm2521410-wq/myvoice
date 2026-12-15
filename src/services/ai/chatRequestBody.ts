@@ -3,7 +3,7 @@ import { getOpenAiApiConfig } from "../../models/ModelRegistry";
 import { detectEndpointDialect } from "./thinkingSuppressionDialects";
 import { getModelFamilyConstraints } from "./modelFamilyConstraints";
 import { applyThinkingSuppression, isThinkingSuppressed } from "./thinkingSuppression";
-import { fetchCleanupEffortFallback } from "../../helpers/cleanupOpenai.js";
+import { OPENAI_CLEANUP_EFFORT, fetchCleanupEffortFallback } from "../../helpers/cleanupOpenai.js";
 
 /**
  * Providers whose OpenAI-compat chat endpoints speak the legacy shape: always
@@ -172,8 +172,8 @@ export async function fetchWithParamFallback(
 ): Promise<Response> {
   if (
     requestBody.model === "gpt-5.6-luna" &&
-    (requestBody.reasoning_effort === "none" ||
-      (requestBody.reasoning as { effort?: string } | undefined)?.effort === "none")
+    (requestBody.reasoning_effort === OPENAI_CLEANUP_EFFORT ||
+      (requestBody.reasoning as { effort?: string } | undefined)?.effort === OPENAI_CLEANUP_EFFORT)
   ) {
     return fetchCleanupEffortFallback(doFetch, requestBody, logRejection);
   }
