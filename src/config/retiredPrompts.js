@@ -94,6 +94,8 @@ export const RETIRED_DEFAULT_PROMPT_HASHES = new Set([
   "c667ef52a6ae19354cd5f93f06dca6372df09e8a87ecd81179e65f45e7543081",
   // ja/cleanupPrompt before the self-correction and must-keep rules (myvoice, 2026-12-16)
   "5cb6fcd8f9c1ab531031587314544a1b00a37c0f0a228ba43d82cc9a56d5d708",
+  // ja/cleanupPrompt before paragraph breaks in long dictations (myvoice, 2026-12-16)
+  "3284567d55e8d9accf634c0bfca435b3f4bd75925115c2361fd3eddc3acc85a2",
 ]);
 
 // Hashes of the defaults currently shipped, keyed by locale/bundle key. Not
@@ -118,7 +120,7 @@ export const CURRENT_DEFAULT_PROMPT_HASHES = {
   "it/cleanupPrompt": "cdc5472ffa032e9cb508fa8e25acb7f64d29840e0a248e7d97d90f6f6b9fc6f0",
   "it/fullPrompt": "9312644f8de56d874e0de9e18d610a3ed6afd0ca1b31411f02d021e012fee601",
   "it/translatePrompt": "6c44f9899ddbd9f0cb0b925f4763408548839d8e2aee404cf23e4a5f7d966e5c",
-  "ja/cleanupPrompt": "3284567d55e8d9accf634c0bfca435b3f4bd75925115c2361fd3eddc3acc85a2",
+  "ja/cleanupPrompt": "417b1fe837dab314b3791503b84f89c6cf707ce7fc96cead1caed39bde9ffaf2",
   "ja/fullPrompt": "9312644f8de56d874e0de9e18d610a3ed6afd0ca1b31411f02d021e012fee601",
   "ja/translatePrompt": "f8835cda69a81c7979a59c2770eb0377cc30979855fee1f84b0f876fd6d99e29",
   "pt/cleanupPrompt": "2de91bc76da3682dc819297616966d1e90ba511ca8fcb5232691710e712da619",
