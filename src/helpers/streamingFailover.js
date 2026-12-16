@@ -1,11 +1,14 @@
 import { PROVIDER_ERROR_CODES as C } from "./providerHttpErrors.js";
 
-export class SonioxFailover {
-  constructor({ now = Date.now, notify = () => {} } = {}) {
+// Tracks one streaming provider (soniox, gemini) whose recordings fall back to
+// local Whisper, so each change of state is announced once.
+export class StreamingFailover {
+  constructor({ provider = "soniox", now = Date.now, notify = () => {} } = {}) {
+    this.provider = provider;
     this.now = now;
     this.notify = notify;
     this.retryAfter = 0;
-    this.state = "soniox";
+    this.state = "streaming";
     this.lowBalance = false;
   }
 
@@ -16,12 +19,14 @@ export class SonioxFailover {
   failed(error = {}) {
     // A later generic finalize/stop failure must not downgrade an already
     // classified quota failure, repeat its notice, or extend its cooldown.
-    const quota = error.code === C.QUOTA_EXHAUSTED || this.coolingDown;
+    // Only Soniox runs on a prepaid balance; Gemini is tried again every time.
+    const quota =
+      this.provider === "soniox" && (error.code === C.QUOTA_EXHAUSTED || this.coolingDown);
     if (quota && !this.coolingDown) this.retryAfter = this.now() + 30 * 60_000;
     const state = quota ? "local-quota" : "local";
     if (state !== this.state) {
       this.state = state;
-      this.notify(quota ? "sonioxExhausted" : "sonioxLocal", {
+      this.notify(`${this.provider}${quota ? "Exhausted" : "Local"}`, {
         reasonCode: error.code || C.UNREACHABLE,
       });
     }
@@ -29,9 +34,9 @@ export class SonioxFailover {
 
   recovered() {
     this.retryAfter = 0;
-    if (this.state !== "soniox") {
-      this.state = "soniox";
-      this.notify("sonioxRecovered");
+    if (this.state !== "streaming") {
+      this.state = "streaming";
+      this.notify(`${this.provider}Recovered`);
     }
   }
 

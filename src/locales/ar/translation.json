@@ -5105,6 +5105,8 @@
       "PROVIDER_ERROR": "provider error",
       "PROVIDER_MODEL_NOT_FOUND": "model unavailable"
     },
+    "geminiLocal": "Gemini is unavailable. Transcribing with local Whisper ({{reason}}).",
+    "geminiRecovered": "Gemini transcription is available again.",
     "sonioxExhausted": "Soniox balance or quota is exhausted. Top up at console.soniox.com. Transcribing with local Whisper for now.",
     "sonioxLocal": "Soniox is unavailable. Transcribing with local Whisper ({{reason}}).",
     "sonioxRecovered": "Soniox transcription is working again.",

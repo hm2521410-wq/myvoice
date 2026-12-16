@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { SonioxFailover } = require("../../src/helpers/sonioxFailover.js");
+const { StreamingFailover } = require("../../src/helpers/streamingFailover.js");
 const { fetchSonioxBalance } = require("../../src/helpers/sonioxBalance.js");
 const { PROVIDER_ERROR_CODES: C } = require("../../src/helpers/providerHttpErrors.js");
 const { SonioxStreaming } = require("../../src/helpers/sonioxStreaming.js");
@@ -8,7 +8,7 @@ const { SonioxStreaming } = require("../../src/helpers/sonioxStreaming.js");
 test("Soniox quota skips connections for 30 minutes and reports state changes once", () => {
   let now = 0;
   const notices = [];
-  const state = new SonioxFailover({ now: () => now, notify: (key) => notices.push(key) });
+  const state = new StreamingFailover({ now: () => now, notify: (key) => notices.push(key) });
   state.failed({ code: C.QUOTA_EXHAUSTED });
   state.failed({ code: C.UNREACHABLE });
   now = 60_000;
@@ -26,7 +26,7 @@ test("Soniox quota skips connections for 30 minutes and reports state changes on
 for (const code of [C.AUTH_FAILED, C.KEY_MISSING, C.UNREACHABLE, C.UNAVAILABLE, C.TIMEOUT]) {
   test(`Soniox ${code} retries next dictation, notifying once`, () => {
     const notices = [];
-    const state = new SonioxFailover({ notify: (key) => notices.push(key) });
+    const state = new StreamingFailover({ notify: (key) => notices.push(key) });
     state.failed({ code }); state.failed({ code });
     assert.equal(state.coolingDown, false);
     assert.deepEqual(notices, ["sonioxLocal"]);
@@ -37,7 +37,7 @@ for (const code of [C.AUTH_FAILED, C.KEY_MISSING, C.UNREACHABLE, C.UNAVAILABLE, 
 
 test("balance threshold warns once, rearms after top-up, ignores invoice billing", () => {
   const notices = [];
-  const state = new SonioxFailover({ notify: (key) => notices.push(key) });
+  const state = new StreamingFailover({ notify: (key) => notices.push(key) });
   for (const balanceUsd of [1, 0.99, 0.5, 2, 0.99]) state.balance({ success: true, balanceUsd });
   state.balance({ success: true, balanceUsd: 0, invoiceBilling: true });
   assert.deepEqual(notices, ["sonioxLowBalance", "sonioxLowBalance"]);
@@ -59,4 +59,14 @@ test("Soniox typed balance and budget errors classify as quota exhaustion", () =
     stream.handleMessage({ error_type });
     assert.equal(stream.failure.code, C.QUOTA_EXHAUSTED);
   }
+});
+
+test("Gemini announces its own outage and recovery once and never cools down", () => {
+  const notices = [];
+  const state = new StreamingFailover({ provider: "gemini", notify: (key) => notices.push(key) });
+  state.failed({ code: C.QUOTA_EXHAUSTED });
+  state.failed("socket closed");
+  assert.equal(state.coolingDown, false);
+  state.recovered();
+  assert.deepEqual(notices, ["geminiLocal", "geminiRecovered"]);
 });

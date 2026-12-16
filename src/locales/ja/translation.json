@@ -4983,6 +4983,8 @@
       "PROVIDER_ERROR": "サービスのエラー",
       "PROVIDER_MODEL_NOT_FOUND": "モデルが利用できません"
     },
+    "geminiLocal": "Gemini に接続できないため、ローカルの Whisper で文字起こしします（理由：{{reason}}）。",
+    "geminiRecovered": "Gemini での文字起こしが再び使えるようになりました。",
     "sonioxExhausted": "Soniox の残高がなくなりました。console.soniox.com でチャージしてください。いまはローカルの Whisper で文字起こししています。",
     "sonioxLocal": "Soniox に接続できないため、ローカルの Whisper で文字起こしします（理由：{{reason}}）。",
     "sonioxRecovered": "Soniox での文字起こしが再び使えるようになりました。",

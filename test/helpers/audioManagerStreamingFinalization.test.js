@@ -121,7 +121,7 @@ test("Soniox failed finalization transcribes the same retained audio locally and
   });
   manager.mergeRecordedSegments = async () => audio;
   manager.streamingFinalText = "incomplete stream must be discarded";
-  manager.transcribeSonioxFallback = async (received) => {
+  manager.transcribeLocalFailover = async (received) => {
     assert.equal(received, audio);
     assert.equal(manager.lastAudioBlob, audio);
     return { success: true, text: "local cleaned result", rawText: "local raw", source: "local" };
@@ -142,7 +142,7 @@ test("Soniox local fallback uses GGML turbo with auto language and the same audi
     assert.equal(metadata.languageAuto, true);
     return { success: true, text: "result" };
   };
-  assert.equal((await manager.transcribeSonioxFallback(audio)).text, "result");
+  assert.equal((await manager.transcribeLocalFailover(audio)).text, "result");
 });
 
 test("Soniox socket failures keep opening audio, use local fallback, and retry after quota cooldown", async (t) => {
@@ -168,8 +168,8 @@ test("Soniox socket failures keep opening audio, use local fallback, and retry a
   });
   let now = 0;
   const notices = [];
-  const { SonioxFailover } = require("../../src/helpers/sonioxFailover.js");
-  const state = new SonioxFailover({ now: () => now, notify: (key) => notices.push(key) });
+  const { StreamingFailover } = require("../../src/helpers/streamingFailover.js");
+  const state = new StreamingFailover({ now: () => now, notify: (key) => notices.push(key) });
   // A separate dictation for each failure, keeping the real socket adapter.
   for (const [index, nextStatus] of [402, 402, 401, 500, 0].entries()) {
     if (index === 2) now = 30 * 60_000;
@@ -196,8 +196,8 @@ test("Soniox socket failures keep opening audio, use local fallback, and retry a
     const { manager, errors, completions } = createStartingManager(AudioManager, {
       providerName: "soniox", provider,
     });
-    manager._sonioxFailover = state;
-    manager.transcribeSonioxFallback = async (blob) => {
+    manager._streamingFailovers = { soniox: state };
+    manager.transcribeLocalFailover = async (blob) => {
       assert.equal(blob, manager.lastAudioBlob);
       assert.equal(await blob.text(), "opening words");
       return { text: "local result", rawText: "local raw", source: "local" };
@@ -2575,4 +2575,60 @@ test("batch Cloud translation cleans up in Cloud only when the cleanup scope is 
       assertChainCleanup(chainCleanups[0], routing);
     });
   }
+});
+
+for (const when of ["at the start", "mid-recording"]) {
+  test(`Gemini failing ${when} keeps recording and transcribes the whole capture locally`, async (t) => {
+    const AudioManager = await loadManagerClass(t);
+    globalThis.window.dispatchEvent = () => true;
+    installCapture(t);
+    let fail;
+    const provider = startingOrukeetProvider({
+      finalizeAcknowledged: false,
+      awaitsFinalTranscript: true,
+      finalize() {},
+      onError: (listener) => {
+        fail = listener;
+        return () => {};
+      },
+      start: async () =>
+        when === "at the start"
+          ? { success: false, error: "getaddrinfo ENOTFOUND" }
+          : { success: true },
+    });
+    const { manager, errors, completions } = createStartingManager(AudioManager, {
+      providerName: "gemini",
+      provider,
+    });
+    manager.transcribeLocalFailover = async (blob) => {
+      assert.equal(await blob.text(), "opening words");
+      return { text: "local result", rawText: "local raw", source: "local" };
+    };
+    assert.equal(await manager.startStreamingRecording(), true);
+    if (when === "mid-recording") {
+      manager.streamingFinalText = "only the first half";
+      fail("Connection lost (code: 1006)");
+    }
+    assert.equal(manager.isRecording, true);
+    await manager.stopStreamingRecording();
+    assert.equal(completions[0].text, "local result");
+    assert.deepEqual(errors, []);
+  });
+}
+
+test("a Gemini stream that ends empty uses local Whisper when the batch model fails too", async (t) => {
+  const AudioManager = await loadManagerClass(t);
+  globalThis.window.dispatchEvent = () => true;
+  const { manager } = createFinalizingManager(AudioManager);
+  const completions = [];
+  manager.recordingStartTime = Date.now() - 5000;
+  manager.getStreamingProviderName = () => "gemini";
+  manager.mergeRecordedSegments = async () => new Blob(["audio"]);
+  manager.processWithOpenAIAPI = async () => {
+    throw new Error("fetch failed");
+  };
+  manager.transcribeLocalFailover = async () => ({ text: "local result", source: "local" });
+  manager.onTranscriptionComplete = (result) => completions.push(result);
+  await manager.stopStreamingRecording();
+  assert.equal(completions[0].text, "local result");
 });
