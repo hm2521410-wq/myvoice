@@ -124,9 +124,12 @@ export function orukeetDetectedLanguageFields(final) {
 export const REALTIME_MODELS = new Set(["gpt-4o-mini-transcribe", "gpt-4o-transcribe"]);
 
 // REALTIME_MODELS is the OpenAI-only shortcut (it forces "openai-realtime"), so
-// Gemini's live model routes on its own. Keying on the model id and not the
+// Gemini's live models route on their own. Keying on the model id and not the
 // provider is required: the batch model on the same provider is HTTP-only.
-export const GEMINI_LIVE_MODEL = "gemini-3.5-transcribe-live";
+export const GEMINI_LIVE_MODELS = new Set([
+  "gemini-transcribe-live-1",
+  "gemini-3.5-transcribe-live",
+]);
 
 export function defaultStreamingProviderName(context) {
   return context === "notes" ? "deepgram" : "openai-realtime";
@@ -169,7 +172,7 @@ export function resolveStreamingProviderName({ settings, context, sttConfig, lan
   }
   if (
     settings.cloudTranscriptionProvider === "gemini" &&
-    settings.cloudTranscriptionModel === GEMINI_LIVE_MODEL
+    GEMINI_LIVE_MODELS.has(settings.cloudTranscriptionModel)
   ) {
     return "gemini";
   }

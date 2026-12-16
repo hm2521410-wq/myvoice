@@ -456,8 +456,16 @@ export function getTranscriptionModels(providerId: string): TranscriptionModelDe
   return provider?.models || [];
 }
 
-export function getBatchTranscriptionModel(providerId: string): string | undefined {
-  return getTranscriptionProvider(providerId)?.batchModel;
+// A provider's batchModel stands in for its streaming models, which have no batch
+// endpoint; a selected model that does batch is used as it is.
+export function getBatchTranscriptionModel(
+  providerId: string,
+  selectedModel?: string
+): string | undefined {
+  const provider = getTranscriptionProvider(providerId);
+  if (!provider?.batchModel) return undefined;
+  const selected = provider.models.find((m) => m.id === selectedModel);
+  return selected && !selected.streaming ? selected.id : provider.batchModel;
 }
 
 export function getDefaultTranscriptionModel(providerId: string): string {

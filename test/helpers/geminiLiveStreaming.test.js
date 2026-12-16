@@ -58,7 +58,7 @@ test("setup: the custom dictionary always ships; a language only when chosen", (
 
   assert.deepEqual(streaming.buildSetupMessage({ keyterms: ["OpenWhispr", " ", ""] }), {
     setup: {
-      model: "models/gemini-3.5-transcribe-live",
+      model: "models/gemini-transcribe-live-1",
       generationConfig: { responseModalities: ["TEXT"] },
       inputAudioTranscription: { customVocabulary: ["OpenWhispr"] },
     },
@@ -75,10 +75,14 @@ test("setup: the custom dictionary always ships; a language only when chosen", (
     }
   );
 
-  const many = streaming.buildSetupMessage({
-    keyterms: Array.from({ length: 150 }, (_, i) => `term-${i}`),
-  });
-  assert.equal(many.setup.inputAudioTranscription.customVocabulary.length, 100);
+  const keyterms = Array.from({ length: 1500 }, (_, i) => `term-${i}`);
+  for (const [model, limit] of [
+    ["gemini-transcribe-live-1", 1000],
+    ["gemini-3.5-transcribe-live", 100],
+  ]) {
+    const many = streaming.buildSetupMessage({ model, keyterms });
+    assert.equal(many.setup.inputAudioTranscription.customVocabulary.length, limit, model);
+  }
 });
 
 test("connect resolves on setupComplete, not on socket open", async () => {
@@ -178,7 +182,7 @@ test("setup: a non-Gemini model id never reaches the wire", async () => {
   // Managed dictation carries the BYOK default, which is an OpenAI id.
   assert.equal(
     streaming.buildSetupMessage({ model: "gpt-4o-mini-transcribe" }).setup.model,
-    "models/gemini-3.5-transcribe-live"
+    "models/gemini-transcribe-live-1"
   );
   assert.equal(
     streaming.buildSetupMessage({ model: "gemini-3.5-transcribe-live" }).setup.model,

@@ -7,8 +7,8 @@ const {
   redactProviderBody,
 } = require("./providerHttpErrors");
 
-// gemini-3.5-transcribe is only served by the Interactions API; there is no
-// generateContent or OpenAI-compatible endpoint for it.
+// The Gemini transcription models are served by the Interactions API; they have no
+// OpenAI-compatible endpoint.
 const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
 // Gemini documents audio/mp3 and audio/aac instead of the audio/mpeg and
@@ -43,7 +43,7 @@ async function transcribeWithGemini(
     });
   }
 
-  const resolvedModel = model || "gemini-3.5-transcribe";
+  const resolvedModel = model || "gemini-transcribe-1";
   const transcriptionConfig = {};
   if (language && language !== "auto") {
     transcriptionConfig.language_codes = [language];

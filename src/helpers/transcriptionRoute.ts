@@ -34,6 +34,7 @@ const BYOK_FILE_SIZE_LIMIT = 25 * 1024 * 1024;
 // Gemini's Interactions API takes inline base64 audio inside a 20 MB total
 // request cap; base64 inflates 4/3, so cap the raw audio lower.
 const GEMINI_FILE_SIZE_LIMIT = 14 * 1024 * 1024;
+const GEMINI_BATCH_MODEL = "gemini-transcribe-1";
 
 export function byokFileSizeLimit(provider: string): number {
   return provider === "gemini" ? GEMINI_FILE_SIZE_LIMIT : BYOK_FILE_SIZE_LIMIT;
@@ -199,7 +200,7 @@ export function resolveByokModel(provider: string, configuredModel?: string): st
   if (provider === "xai") return "grok-stt";
   if (provider === "mistral") return "voxtral-mini-latest";
   if (provider === "corti") return "corti-transcribe";
-  if (provider === "gemini") return "gemini-3.5-transcribe";
+  if (provider === "gemini") return GEMINI_BATCH_MODEL;
   if (provider === "deepgram") return "nova-3";
   if (provider === "assemblyai") return "universal-3-5-pro";
   if (provider === "soniox") return "stt-rt-v5";
@@ -349,7 +350,8 @@ export function resolveTranscriptionRoute({
     return {
       transport: "proxied",
       provider,
-      model,
+      // A live model has no batch endpoint, so retries and uploads need its batch sibling.
+      model: model.includes("-live") ? GEMINI_BATCH_MODEL : model,
       language,
       sizeCapBytes: GEMINI_FILE_SIZE_LIMIT,
     };

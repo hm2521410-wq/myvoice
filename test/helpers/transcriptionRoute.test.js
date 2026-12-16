@@ -118,7 +118,19 @@ test("proxied providers carry their quirks as route data", async () => {
 
   const gemini = await resolve({ cloudTranscriptionProvider: "gemini" });
   assert.equal(gemini.transport, "proxied");
-  assert.equal(gemini.model, "gemini-3.5-transcribe");
+  assert.equal(gemini.model, "gemini-transcribe-1");
+  for (const [selected, batched] of [
+    ["gemini-transcribe-1", "gemini-transcribe-1"],
+    ["gemini-3.5-transcribe", "gemini-3.5-transcribe"],
+    ["gemini-transcribe-live-1", "gemini-transcribe-1"],
+    ["gemini-3.5-transcribe-live", "gemini-transcribe-1"],
+  ]) {
+    const route = await resolve({
+      cloudTranscriptionProvider: "gemini",
+      cloudTranscriptionModel: selected,
+    });
+    assert.equal(route.model, batched, selected);
+  }
   assert.equal(
     gemini.sizeCapBytes,
     14 * 1024 * 1024,

@@ -54,7 +54,7 @@ test("defaults the model and omits generation_config when empty", async () => {
   );
 
   const body = requestBody(calls);
-  assert.equal(body.model, "gemini-3.5-transcribe");
+  assert.equal(body.model, "gemini-transcribe-1");
   assert.equal(body.input[0].mime_type, "audio/webm");
   assert.equal("generation_config" in body, false, "auto language must not send a config");
 });

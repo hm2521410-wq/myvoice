@@ -3881,7 +3881,8 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
           keyterms: this.getKeyterms()
             .map((t) => t.trim().slice(0, 50))
             .filter(Boolean)
-            .slice(0, 100),
+            // Gemini Transcribe 1 takes 1,000 terms; the other providers stop at 100.
+            .slice(0, model === "gemini-transcribe-1" ? 1000 : 100),
         });
         // Managed Azure is enterprise: its failures keep their own shape.
         const classifyProxyFailure = (err) =>
@@ -4304,7 +4305,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       // Tinfoil and Gemini pin their batch model in the registry rather than in
       // settings: their streaming model has no batch endpoint, so a streaming
       // fallback that reused the selected model would POST an unusable id.
-      const batchModel = getBatchTranscriptionModel(provider);
+      const batchModel = getBatchTranscriptionModel(provider, s.cloudTranscriptionModel);
       if (batchModel) return batchModel;
       return resolveByokModel(provider, s.cloudTranscriptionModel);
     } catch (error) {

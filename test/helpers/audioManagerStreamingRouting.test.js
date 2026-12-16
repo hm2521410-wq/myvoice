@@ -116,9 +116,16 @@ test("Gemini streaming needs a streaming model, plus a key (byok) or an account 
   gemini({ cloudTranscriptionMode: "openwhispr", isSignedIn: false });
   assert.equal(manager.shouldUseStreaming(), false);
 
-  // The batch Gemini model on the same provider stays on HTTP.
-  gemini({ cloudTranscriptionModel: "gemini-3.5-transcribe", geminiApiKey: "gm-test" });
-  assert.equal(manager.shouldUseStreaming(), false);
+  gemini({ cloudTranscriptionModel: "gemini-transcribe-live-1", geminiApiKey: "gm-test" });
+  assert.equal(manager.shouldUseStreaming(), true);
+  assert.equal(manager.getTranscriptionModel(), "gemini-transcribe-1");
+
+  // The batch Gemini models on the same provider stay on HTTP, as selected.
+  for (const model of ["gemini-transcribe-1", "gemini-3.5-transcribe"]) {
+    gemini({ cloudTranscriptionModel: model, geminiApiKey: "gm-test" });
+    assert.equal(manager.shouldUseStreaming(), false);
+    assert.equal(manager.getTranscriptionModel(), model);
+  }
 });
 
 test("deepgram/assemblyai byok stream on the key alone, never on the batch path", async (t) => {

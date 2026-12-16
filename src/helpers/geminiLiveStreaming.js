@@ -10,14 +10,14 @@ const WEBSOCKET_TIMEOUT_MS = 15000;
 const DISCONNECT_TIMEOUT_MS = 3000;
 const KEEPALIVE_INTERVAL_MS = 15000;
 const COLD_START_BUFFER_MAX = 3 * SAMPLE_RATE * 2; // 3 seconds of 16-bit PCM
-// Google documents a 1000-phrase ceiling but only promises quality up to 100;
-// the batch dictionary paths truncate the same array at 100.
-const MAX_CUSTOM_VOCABULARY = 100;
+// Gemini Transcribe Live 1 takes 1,000 terms. Google only promises quality up to
+// 100 on the 3.5 generation.
+const maxCustomVocabulary = (model) => (model.startsWith("gemini-transcribe-") ? 1000 : 100);
 // Trailing room noise in dictation recordings measures 0.003-0.010 RMS while
 // speech frames sit above ~0.0105, so only a frame at this level is a new
 // utterance rather than the tail of a turn the server already closed.
 const TURN_REOPEN_RMS = 0.012;
-const GEMINI_LIVE_MODEL = "gemini-3.5-transcribe-live";
+const GEMINI_LIVE_MODEL = "gemini-transcribe-live-1";
 
 // In managed mode the model comes from the BYOK-shaped settings, which still
 // hold another provider's id, so anything but a Gemini id is ignored.
@@ -121,10 +121,11 @@ class GeminiLiveStreaming {
   }
 
   buildSetupMessage({ model, language, keyterms } = {}) {
+    const liveModel = resolveLiveModel(model);
     const customVocabulary = (keyterms || [])
       .map((term) => String(term).trim())
       .filter(Boolean)
-      .slice(0, MAX_CUSTOM_VOCABULARY);
+      .slice(0, maxCustomVocabulary(liveModel));
     const inputAudioTranscription = {};
     // `languageCodes` on its own costs punctuation and sentence casing, and an
     // invalid locale is accepted silently — only ever send a language the user
@@ -134,7 +135,7 @@ class GeminiLiveStreaming {
 
     return {
       setup: {
-        model: `models/${resolveLiveModel(model)}`,
+        model: `models/${liveModel}`,
         generationConfig: { responseModalities: ["TEXT"] },
         inputAudioTranscription,
       },

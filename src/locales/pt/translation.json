@@ -2615,6 +2615,8 @@
         "groq_whisper_large_v3_turbo": "Velocidade 216x em tempo real",
         "groq_whisper_large_v3": "Modelo Large v3, rápido e preciso",
         "mistral_voxtral_mini_latest": "Transcrição multilíngue rápida",
+        "gemini_transcribe_live_1": "Fala para texto em streaming em tempo real",
+        "gemini_transcribe_1": "Fala para texto Gemini do Google",
         "gemini_3_5_transcribe": "Fala para texto Gemini do Google",
         "gemini_3_5_transcribe_live": "Fala para texto em streaming em tempo real",
         "corti_transcribe": "Transcrição médica de nível clínico",

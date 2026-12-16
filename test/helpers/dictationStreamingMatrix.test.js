@@ -79,6 +79,16 @@ const RESOLUTION_MATRIX = [
     "openai-realtime",
   ],
   [
+    "Gemini Transcribe Live 1 routes to the same channels",
+    {
+      settings: settingsWith({
+        cloudTranscriptionProvider: "gemini",
+        cloudTranscriptionModel: "gemini-transcribe-live-1",
+      }),
+    },
+    "gemini",
+  ],
+  [
     "gemini's live model routes to its own channels",
     {
       settings: settingsWith({

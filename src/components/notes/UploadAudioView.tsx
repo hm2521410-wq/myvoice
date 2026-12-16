@@ -510,7 +510,9 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
       cloudTranscriptionProvider === "custom"
         ? t("notes.upload.custom")
         : cloudTranscriptionProvider.charAt(0).toUpperCase() + cloudTranscriptionProvider.slice(1);
-    const model = getBatchTranscriptionModel(cloudTranscriptionProvider) ?? cloudTranscriptionModel;
+    const model =
+      getBatchTranscriptionModel(cloudTranscriptionProvider, cloudTranscriptionModel) ??
+      cloudTranscriptionModel;
     return `${name} · ${model}`;
   };
 
